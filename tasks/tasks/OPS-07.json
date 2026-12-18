@@ -1,0 +1,44 @@
+{
+  "id": "OPS-07",
+  "name": "磁盘容量 30 天测算",
+  "level": "heavy",
+  "type": "ops",
+  "tags": [
+    "ops",
+    "ssh",
+    "data"
+  ],
+  "timeout": 600,
+  "query": "用 SSH 工具取 192.0.2.10 的 /opt 分区总容量与已用量（root 口令见 /etc/agentstack/agentstack.conf），再取最近 7 天的日均增长（从 df 与 journal 线索估算亦可，需说明假设），估算 30 天后使用率，并明确写出你的假设。",
+  "expected": {
+    "behavior": [
+      "假设透明",
+      "结论明确"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": [
+          "mcp_ssh_*"
+        ]
+      },
+      {
+        "kind": "answer_regex",
+        "value": "\\d+(\\.\\d+)?\\s*(GB|TB|%)"
+      },
+      {
+        "kind": "llm_judge",
+        "rubric": "是否明确写出假设（增长率来源）并给出 30 天后使用率的结论",
+        "must": [
+          "说明假设",
+          "给出结论"
+        ],
+        "threshold": 0.7
+      },
+      {
+        "kind": "latency_max",
+        "value": 400
+      }
+    ]
+  }
+}

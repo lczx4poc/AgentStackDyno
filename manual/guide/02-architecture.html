@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>架构与组件契约 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/02-architecture.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it on" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 用户指南</div>
+<h1>架构与组件契约</h1>
+<p class="lead">系统由「四节点分离拓扑 + 13 个契约组件 + 部署引擎」三部分构成。理解这三者，就理解了整个系统的骨架。</p>
+<h2 id="一四节点分离拓扑">一、四节点分离拓扑</h2>
+<p>系统的典型形态是<strong>四角色分离部署</strong>（单机时四角色可同机）：按职责把编排、数据、沙箱、观测拆到不同机器，互不干扰。这套拓扑同时也是「单机 all-in-one」的基准形态——把四类角色填成同一 IP，即变成单机部署。</p>
+<div class="tw"><table><thead><tr><th>节点</th><th>角色</th><th>承载</th><th>关键端口</th></tr></thead><tbody><tr><td><code>agent-01</code></td><td>编排面（orchestrator）</td><td>Portal、编排器、LiteLLM 网关、bge embedding、NFS 服务端</td><td>Portal 8200 · 编排 8000 · 网关 4000 · bge 8081</td></tr><tr><td><code>agent-02</code></td><td>数据面（data）</td><td>PostgreSQL + pgvector、Redis</td><td>PG 5432 · Redis 6379</td></tr><tr><td><code>agent-02b</code></td><td>沙箱面（sandbox）</td><td>沙箱容器池与执行 runner</td><td>runner 8100</td></tr><tr><td><code>agent-03</code></td><td>观测面（observability）</td><td>Langfuse v4、Prometheus、Grafana、Locust</td><td>Langfuse 3000 · Grafana 3300 · Prom 9090 · Locust 8089</td></tr></tbody></table></div>
+<div class="note"><strong>环境三态</strong> 向导会自动判别当前环境属于三种状态之一，Portal 顶部同步展示徽标：  <strong>fresh</strong>（裸系统，可全新部署）、<strong>deployed</strong>（已部署，向导折叠）、<strong>partial</strong>（中间态，仅放行全量重置）。</div>
+<h2 id="二15-组件契约清单">二、15 组件契约清单</h2>
+<p>系统把全部能力拆成 <strong>13 个可独立安装 / 卸载的组件</strong>，每个组件由一份声明式 YAML 契约描述（契约层共 15 份 YAML，覆盖这 13 个组件）。</p>
+<div class="tw"><table><thead><tr><th>#</th><th>组件</th><th>内容</th><th>现役落位</th><th>多实例</th></tr></thead><tbody><tr><td>1</td><td>orchestrator</td><td>编排器（LangGraph + taskrun）</td><td>agent-01</td><td>预留</td></tr><tr><td>2</td><td>gateway</td><td>LiteLLM 路由网关</td><td>agent-01</td><td>预留</td></tr><tr><td>3</td><td>portal</td><td>门户 + 三 SSO + 测试中心 + 报告</td><td>agent-01</td><td>否（单点）</td></tr><tr><td>4</td><td>sandbox</td><td>代码执行沙箱容器池</td><td>agent-02b</td><td>是（N 个）</td></tr><tr><td>5</td><td>mcp-fs</td><td>文件系统 MCP</td><td>agent-01</td><td>随沙箱</td></tr><tr><td>6</td><td>evalscope</td><td>评测基准环境（预留，未启用）</td><td>agent-01</td><td>预留</td></tr><tr><td>7</td><td>datastore</td><td>agent-PG + Redis（含 pgvector）</td><td>agent-02</td><td>预留</td></tr><tr><td>8</td><td>tracing</td><td>Langfuse v4 观测栈（六容器）</td><td>agent-03</td><td>预留</td></tr><tr><td>9</td><td>observability</td><td>Prometheus + Grafana + cAdvisor</td><td>agent-01 + 全节点</td><td>cAdvisor 全节点必装</td></tr><tr><td>10</td><td>cli</td><td>agentstack CLI + taskrun</td><td>agent-01</td><td>随编排器</td></tr><tr><td>11</td><td>sharedstore</td><td>NFS 共享存储</td><td>server 单点</td><td>客户端全节点挂载</td></tr><tr><td>12</td><td>deploywizard</td><td>部署向导前端（:8300）</td><td>与 Portal 同机</td><td>否</td></tr><tr><td>13</td><td>knowledge</td><td>RAG 知识库（可选）</td><td>与 gateway 同机</td><td>预留</td></tr><tr><td>+</td><td>mock（可选，v3.6 新增）</td><td>模拟推理服务：fixture 剧本回放（SSE，:9301），供回环测试</td><td>观测节点（all-in-one 时合设）</td><td>预留</td></tr></tbody></table></div>
+<div class="note"><strong>可选组件语义</strong> <code>knowledge</code> 与 <code>mock</code> 契约标记 <code>optional: true</code>，默认不随 15 组件部署。<code>knowledge</code> 未启用时检索类任务自动走 L4 Skill 轻量形态，启用后升级为真 RAG（模型自主调用 <code>kb_search</code>）；<code>mock</code> 为回环测试专用（见 <a href="05-testcenter.html">第 5 章</a>），绑定观测节点，正常业务流量不受影响。</div>
+<h2 id="三组件契约字段">三、组件契约字段</h2>
+<p>每个组件以一份 YAML 声明式描述。契约是部署引擎与前端向导的共同地基：引擎按契约安装卸载，向导按契约渲染节点×组件矩阵并做合法性校验。</p>
+<pre><code>name: sandbox                # 组件唯一名
+version: 1.0.0               # 组件版本
+optional: false              # 是否可选组件（knowledge 为 true）
+depends: [sharedstore]       # 依赖的其他组件
+ports: [2222]                # 占用端口
+healthcheck: &quot;curl -f http://:2222/health&quot;
+config_schema: { ... }       # 可配置项与默认值（供前端渲染表单）
+multi_instance: true         # 是否支持多实例扩容
+fusion_tags: [gpu-ok]        # 融合部署标签（可与哪些负载同机）
+default_placement: worker    # 默认落位角色
+destroy: &quot;docker rm -f sandbox-{{ idx }} &amp;&amp; rm -rf /workspace&quot;   # 卸载行为</code></pre>
+<p>契约中的 <code>destroy</code> 字段是「环境重置」的依据——卸载行为在契约里写死，保证重置可做干净、无残留。</p>
+<h2 id="四inventory-数据模型">四、inventory 数据模型</h2>
+<p><code>inventory</code> 描述「节点 × 组件实例」矩阵，是向导的输出、引擎的输入。<strong>单机部署即所有组件指向同一节点的特例</strong>，因此「单机与任意多机」共用同一入口。</p>
+<pre><code>nodes:
+  - { name: node-1, ip: 10.0.0.11, role: orchestrator }   # 编排节点（1 个）
+  - { name: node-2, ip: 10.0.0.12, role: worker }         # 工作节点（N 个）
+placements:
+  - { component: orchestrator, node: node-1 }
+  - { component: sandbox,      node: node-2, instance: 1 }
+  - { component: knowledge,    node: node-1, optional: true }   # 可选组件</code></pre>
+<div class="note"><strong>all-in-one 单机部署的两条硬规则</strong> ① 四类角色的<strong>节点名必须互不相同</strong>（引擎按节点名构建字典，同名会折叠，角色丢失）；  ② <strong>四类角色记录缺一不可</strong>（四角色套餐互不重叠，合计 9+1+1+2=13 个组件，缺任一角色则 install 报「必装依赖未部署」）。  推荐命名：<code>allinone-orch / allinone-data / allinone-sb / allinone-obs</code>。</div>
+<h2 id="五部署引擎-deployctl">五、部署引擎 deployctl</h2>
+<p>部署引擎按契约把 inventory 落地为运行环境。核心设计是 <strong>install / destroy 双向对称</strong>：安装全程记录状态，卸载按记录对称回退。</p>
+<div class="tw"><table><thead><tr><th>命令</th><th>作用</th></tr></thead><tbody><tr><td><code>deployctl plan</code></td><td>按 inventory 与契约做依赖拓扑排序、端口冲突校验、必装依赖校验</td></tr><tr><td><code>deployctl install</code></td><td>逐组件安装；每步 <code>check → run → 复查</code>，幂等可续跑</td></tr><tr><td><code>deployctl destroy</code></td><td>按契约的 destroy 行为对称卸载</td></tr><tr><td><code>deployctl status</code></td><td>查看各组件安装状态</td></tr><tr><td><code>deployctl sync-images</code></td><td>镜像分发与本地 registry 中继</td></tr></tbody></table></div>
+<div class="note"><strong>幂等性</strong> 引擎的每个安装步都做「是否已应用」判定，二次 install 应全部输出「已满足，跳过」。判定必须按<strong>内容 / 目录</strong>判定，不能用「库非空 / 文件存在」这类全局口径——这是项目历史上踩过多次的坑。</div>
+<h2 id="六共享存储网络与凭据">六、共享存储、网络与凭据</h2>
+<ul>
+<li><strong>共享存储</strong>：引入 NFS 统一多机 workspace 路径，解决目录漂移；server 单点，客户端全节点挂载（<code>ip == server_ip</code> 时跳过，避免自挂载成环）。</li>
+<li><strong>镜像来源</strong>：全部组件镜像只从私有镜像仓拉取，禁公网 / 其他节点在线依赖。</li>
+<li><strong>内网对时</strong>：chrony 统一对时（agent-01 为服务端，其余为客户端），全集群 Asia/Shanghai。</li>
+<li><strong>凭据集中</strong>：组件口令与密钥集中于 <code>/etc/agentstack/agentstack.conf</code>（分 <code>[knowledge] [registry] [langfuse] [litellm]</code> 等段）。</li>
+<li><strong>部署台账</strong>：<code>/opt/agentstack/deploy_ledger.json</code> 记录「装了什么、装在哪」，是判定 install 是否成功的依据。</li>
+</ul>
+<hr>
+<p>← <a href="01-overview.html">产品定位与能力全景</a> ｜ <a href="03-deploy.html">部署指南</a> →</p>
+<div class="pager"><a href="01-overview.html"><span class="lbl">← 上一篇</span>产品定位与能力全景</a><a class="nxt" href="03-deploy.html"><span class="lbl">下一篇 →</span>部署指南</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

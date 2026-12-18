@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-user and Isolation · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/12-multiuser.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it on" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>Multi-user and Isolation</h1>
+<p class="lead">v3.7 moves the system from a single-user demo state to a multi-user isolated state: every user has a separate login identity, sandbox container, file subtree, and private knowledge base domain. All five layers are partitioned per user, and the isolation capability ships with 8 verification criteria that run in seconds.</p>
+<p>Identity injection <strong>enforced by the server</strong> · Sandbox <strong>a dedicated container per user</strong> · Isolation criteria <strong>8 automatable checks</strong></p>
+<h2 id="1-capability-overview">1. Capability Overview</h2>
+<p>Multi-user support is built from five cooperating layers, and any single layer can block an unauthorized access on its own:</p>
+<div class="tw"><table><thead><tr><th>Layer</th><th>What it isolates</th><th>Mechanism</th></tr></thead><tbody><tr><td><strong>Identity layer</strong></td><td>Who is using the system</td><td>Login gate plus server-side identity injection (client-supplied identities are discarded)</td></tr><tr><td><strong>Session layer</strong></td><td>Conversation history</td><td>Redis keys partitioned as <code>mt:sess:{uid}:{sid}</code></td></tr><tr><td><strong>Sandbox layer</strong></td><td>Code execution</td><td>A dedicated pool container per user (physical isolation) plus a hardened baseline</td></tr><tr><td><strong>File layer</strong></td><td>Workspace and artifacts</td><td>The workspace is partitioned into <code>u_{user}</code> subtrees, and a container mounts only its owner's subtree</td></tr><tr><td><strong>Data layer</strong></td><td>Knowledge base / database</td><td>KB documents live in per-owner domains; agent_ro has privileges revoked on sensitive tables</td></tr></tbody></table></div>
+<h2 id="2-user-model-and-login">2. User Model and Login</h2>
+<h3 id="01-account-system">01. Account System</h3>
+<ul>
+<li><strong>Account storage</strong>: the <code>users</code> table of the <code>agentdb</code> database; passwords are hashed with PBKDF2-SHA256 (200,000 rounds) and no plaintext is stored.</li>
+<li><strong>First-boot bootstrap</strong>: the first start of a fresh deployment creates <code>admin</code> (administrator) and <code>taskrun</code> (the test execution identity). The initial admin password is written to the server-side <code>logs/admin_bootstrap.txt</code> (readable by root only); change it in User Management after logging in.</li>
+<li><strong>Sessions</strong>: a successful login issues an HttpOnly cookie; the server stores a hash of the token (cached in-process for 120 seconds to speed up validation).</li>
+</ul>
+<h3 id="02-login-gate">02. Login Gate</h3>
+<ul>
+<li>Any browser request to any page without a login is answered with a 302 redirect to <code>/login</code>.</li>
+<li>Unauthenticated programmatic API calls return 401.</li>
+<li>The allowlist admits only paths with no sensitive surface, such as the login page, the version probe, and health checks.</li>
+</ul>
+<h3 id="03-user-management">03. User Management</h3>
+<p>The User Management card on the settings page (<code>/settings</code>) supports creating accounts, resetting passwords, and deleting accounts (admin only). The <code>loadtest_N</code> accounts used by the test executor can be created and reset in bulk by an admin.</p>
+<h2 id="3-server-side-identity-injection">3. Server-side Identity Injection</h2>
+<p>This is the security foundation of the whole multi-user system: <strong>user identity comes only from the server-side session, never from the request body</strong>.</p>
+<ul>
+<li>Browser → portal: after validating the session, the portal <strong>forcibly rewrites</strong> the current user identity into the request it forwards to the orchestrator; any <code>user_id</code> supplied in the request body is discarded.</li>
+<li>Portal → orchestrator, and test executor → orchestrator: the internal channel carries an <code>X-Internal-Token</code>; a missing or mismatched token returns 401 immediately.</li>
+<li>Effect: a user who logs in as userb and forges <code>user_id: admin</code> when submitting a task still lands in the <code>userb-*</code> session domain — the forgery has no effect.</li>
+</ul>
+<h2 id="4-sandbox-container-pool">4. Sandbox Container Pool</h2>
+<ul>
+<li><strong>Dedicated container</strong>: the first time a user executes code, the sandbox node creates a <code>sandbox-u{user}</code> container on demand; the <code>/workspace</code> inside the container mounts only that user's file subtree.</li>
+<li><strong>Hardened baseline</strong>: containers drop all Linux capabilities (CapDrop ALL), forbid privilege escalation (no-new-privileges), cap CPU and memory (2 cores / 2G), and limit the process count (pids 256).</li>
+<li><strong>Pool management</strong>: each node holds at most 8 pool containers, and an idle container is reclaimed after 15 minutes (containers are stateless and all files live in the host subtree, so reclaiming loses nothing).</li>
+<li><strong>Multiple sandbox nodes</strong>: see Section 6; the orchestrator can distribute requests round-robin across several sandbox nodes.</li>
+</ul>
+<h2 id="5-isolation-matrix">5. Isolation Matrix</h2>
+<p>Isolation as observed when user A and user B use the system at the same time:</p>
+<div class="tw"><table><thead><tr><th>Operation</th><th>What A sees</th><th>What B sees</th></tr></thead><tbody><tr><td>A writes <code>note.txt</code> in the sandbox</td><td>Its own content</td><td>Not visible (container and subtree, double isolation)</td></tr><tr><td>Artifacts produced by A's task</td><td>The artifact panel lists only A's own</td><td>Not visible</td></tr><tr><td>A uploads a private knowledge document</td><td>Search hits it</td><td>A search with the same term does not hit</td></tr><tr><td>A's multi-turn conversation history</td><td>Complete and continuous</td><td>Not visible</td></tr><tr><td>Querying sensitive database tables (model endpoints / SSH credentials / users table)</td><td>permission denied</td><td>permission denied</td></tr></tbody></table></div>
+<h2 id="6-multi-sandbox-horizontal-scale-out-v37-d8">6. Multi-Sandbox Horizontal Scale-out (v3.7)</h2>
+<p>The sandbox is the horizontal scaling axis of the system. Since v3.7 the orchestrator supports <strong>multiple sandbox nodes</strong>:</p>
+<ul>
+<li><strong>Configuration</strong>: the <code>sandbox_url</code> configuration key accepts several sandbox node addresses separated by commas, so two nodes can be registered at the same time.</li>
+<li><strong>Placement</strong>: the orchestrator distributes requests round-robin across the nodes. Each node's bridge is stateless and the workspace is shared over NFS, so switching between nodes is completely transparent to tasks and users.</li>
+<li><strong>Adding a node</strong>: since v3.8 the Deployment and Operations → Cluster Scaling page (<code>/cluster-scale</code>) turns scaling into one-click pipelines — an idempotent eight-step scale out (materials / NFS / images / components / automatic observability onboarding / registration / acceptance) and a scale in with four guardrails. When it finishes, the portal restarts automatically to refresh the node display. This has been demonstrated on an A/B dual-cluster setup: sandbox node scale in → redeploy → scale out, a closed loop along the whole chain (see <a href="09-ops.html">Chapter 9</a>).</li>
+<li><strong>Link to multi-user test runs</strong>: the user count selector in the Test Center executes the full login chain with loadtest_1..N accounts; the report is accompanied by a "multi-user execution view", and the observability and analysis page has a live sandbox container to user card (see <a href="05-testcenter.html">Chapter 5</a>).</li>
+<li><strong>Capacity impact</strong>: sandbox code execution is decoupled from the orchestrator and inference, so sandbox nodes can be scaled by adding machines independently, which directly dilutes the execution queue under multi-user concurrency.</li>
+</ul>
+<h2 id="7-isolation-verification-crossuser_check">7. Isolation Verification (crossuser_check)</h2>
+<p>Isolation is not a verbal promise — the system ships with 8 deterministic criteria that complete in seconds and return an exit code that can be wired into CI:</p>
+<div class="tw"><table><thead><tr><th>#</th><th>Criterion</th><th>What it proves</th></tr></thead><tbody><tr><td>C1</td><td>Sandboxes do not write across each other</td><td>Two users write a file of the same name and each reads back its own</td></tr><tr><td>C2</td><td>Host subtrees are mutually exclusive</td><td>Files physically land in the respective host subtrees</td></tr><tr><td>C3</td><td>Mutual invisibility inside containers</td><td><strong>Direct proof of physical isolation</strong> (ls inside a container shows only that user's files)</td></tr><tr><td>C4</td><td>Artifact domain filtering</td><td>The artifact API filters by logged-in user</td></tr><tr><td>C5</td><td>Private KB domain</td><td>The owner gets a hit; others do not</td></tr><tr><td>C6</td><td>Session domain partition</td><td>Redis session keys do not cross</td></tr><tr><td>C7</td><td>Sensitive tables have privileges revoked</td><td>permission denied at the database layer</td></tr><tr><td>C8</td><td>Concurrency race</td><td>8 users writing a file of the same name concurrently: 8/8 correct</td></tr></tbody></table></div>
+<p>How to run: execute <code>tasks/crossuser_check.py</code> on the deployment machine (<code>--users N</code> adjusts the concurrent user count; in a multi-sandbox environment an environment variable specifies the sandbox address).</p>
+<h2 id="8-security-boundary-statement">8. Security Boundary Statement</h2>
+<p>Layered against Muse (a VM isolation approach for public multi-tenant agents), this section states the exact boundary of the isolation strength of this system:</p>
+<div class="note"><strong>Note</strong> <strong>Isolation model positioning</strong>: this system uses a three-layer model of "dedicated container per user + hardened baseline + partitioned data plane", whereas Muse uses "dedicated VM (virtual machine) per user + jail inside the VM + network egress approval". The two target different threat scenarios: Muse targets mutually untrusted tenants on the public internet, while this system targets <strong>trusted intranet deployments</strong> (enterprise testing, demos, and POCs).</div>
+<h3 id="01-what-this-system-does">01. What This System Does</h3>
+<ul>
+<li><strong>Physical isolation between users</strong>: code from different users runs in different containers, and their file systems are mutually invisible (proven directly by C3).</li>
+<li><strong>Reduced attack surface</strong>: containers drop all Linux capabilities, forbid privilege escalation, and apply three limits on CPU, memory, and process count — a process inside the container cannot escalate its privileges or exhaust host resources.</li>
+<li><strong>Partitioned data plane</strong>: files, artifacts, knowledge base, sessions, and the database are all partitioned per user, and this does not depend on the application layer policing itself (privileges are revoked directly at the database layer).</li>
+<li><strong>Unforgeable identity</strong>: identity injection happens on the server, and the internal channel validates a token.</li>
+</ul>
+<h3 id="02-what-this-system-does-not-claim">02. What This System Does Not Claim</h3>
+<ul>
+<li><strong>Kernel-level escape protection</strong>: containers share the Linux kernel with the host, so if malicious kernel exploit code is executed, container isolation is weaker than VM isolation. This is the inherent boundary of container isolation and is not offset by the hardened baseline.</li>
+<li><strong>Network egress control</strong>: a container can reach the deployment intranet (the sandbox network and the business network are on the same segment). Muse-style egress allowlist approval is not implemented.</li>
+<li><strong>Adversarial malicious tenants</strong>: the users of this system are isolated under the assumption of trusted members of an organization; this is not an adversarial scenario between mutually untrusted tenants.</li>
+</ul>
+<h3 id="03-upgrade-path">03. Upgrade Path</h3>
+<p>The sandbox execution layer is already abstracted behind a unified interface (the bridge): containers, microVMs (Firecracker and similar), and virtual machines are all selectable backends. If a deployment scenario moves to public multi-tenant use, the execution backend can be switched to microVM/VM without changing the orchestrator or the toolchain, reaching isolation strength on par with Muse; network egress approval is layered on as a separate component.</p>
+<div class="note"><strong>Caution</strong> <strong>The boundary in one sentence</strong>: for intranet POC and testing scenarios, the multi-user isolation of this system achieves mutual invisibility between users, bounded resources, and a sealed data plane; to expose the system to mutually untrusted external users, the execution layer must first be upgraded (a microVM/VM backend) and network egress control added.</div>
+<hr>
+<p>← <a href="11-faq.html">FAQ</a> ｜ <a href="13-scale.html">Cluster Scaling</a> →</p>
+<div class="pager"><a href="11-faq.html"><span class="lbl">← Previous</span>FAQ</a><a class="nxt" href="13-scale.html"><span class="lbl">Next →</span>Cluster Scaling</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

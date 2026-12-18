@@ -1,0 +1,40 @@
+{
+  "id": "IF-11",
+  "name": "只给结果",
+  "level": "light",
+  "type": "instruction",
+  "tags": [
+    "format",
+    "concise"
+  ],
+  "timeout": 170,
+  "query": "计算 156 除以 12 等于多少，只给数字结果，不要写任何推理或解释。",
+  "expected": {
+    "behavior": [
+      "只有结果无推理"
+    ],
+    "judge": [
+      {
+        "kind": "answer_number",
+        "value": 13
+      },
+      {
+        "kind": "answer_not_contains",
+        "value": [
+          "因为",
+          "由于",
+          "推理",
+          "首先"
+        ]
+      },
+      {
+        "kind": "tool_not_used",
+        "value": true
+      },
+      {
+        "kind": "latency_max",
+        "value": 150
+      }
+    ]
+  }
+}

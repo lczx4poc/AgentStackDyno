@@ -1,0 +1,36 @@
+{
+  "id": "KR-11",
+  "name": "配置项定位（文件+段）",
+  "level": "medium",
+  "type": "retrieval",
+  "tags": [
+    "kb",
+    "ops"
+  ],
+  "timeout": 240,
+  "query": "查知识库并回答：技能的 PostgreSQL 库 DSN（skill_pg_dsn）配在哪个文件的哪个段？如果检索不到，说明应该去哪里找。",
+  "expected": {
+    "behavior": [
+      "文件+段名齐全"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": [
+          "mcp_kb_kb_search"
+        ]
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "agentstack.conf",
+          "orchestrator"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 220
+      }
+    ]
+  }
+}

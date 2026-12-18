@@ -1,0 +1,16 @@
+[Unit]
+Description=AgentStackDyno Sandbox Runner (:8100)
+After=network.target docker.service
+Requires=docker.service
+
+[Service]
+WorkingDirectory=/opt/agentstack/sandbox
+Environment=SBX_IMAGE=agent-sandbox:py311-v25
+Environment=SBX_WS_ROOT=/opt/agentstack/workspace
+Environment=SBX_MAX=8
+ExecStart=/opt/agentstack/sandbox/venv/bin/uvicorn runner:app --host 0.0.0.0 --port 8100
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

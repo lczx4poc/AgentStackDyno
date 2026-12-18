@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security Model · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/25-security.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it on" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / Developer reference</div>
+<h1>Security Model</h1>
+<p class="lead"><strong>What is out of scope</strong> The system does not claim "strong multi-tenant isolation". Users within one instance share</p>
+<p>This page describes the trust boundaries, credential handling and known limitations of the system. The goal is to let deployers know precisely <strong>which risks are covered and which must be borne by the surrounding environment</strong>, rather than to offer a blanket conclusion that "the system is secure overall".</p>
+<h2 id="1-trust-boundaries">1. Trust Boundaries</h2>
+<p>The system consists of five mutually isolated execution domains; anything crossing a domain boundary is treated as untrusted input.</p>
+<div class="tw"><table><thead><tr><th>Domain</th><th>Hosts</th><th>Trust level</th><th>Access method</th></tr></thead><tbody><tr><td>Browser</td><td>Portal pages</td><td>Untrusted</td><td>Session cookie + CAPTCHA login</td></tr><tr><td>Portal</td><td>Management API, page rendering</td><td>Trusted (server side)</td><td>Listens on the internal network only</td></tr><tr><td>Orchestrator</td><td>Agent graph execution, tool dispatch</td><td>Trusted (server side)</td><td><code>X-Internal-Token</code> validation</td></tr><tr><td>Sandbox</td><td>User code execution</td><td><strong>Untrusted</strong></td><td>Container isolation + resource limits + egress control</td></tr><tr><td>Data layer</td><td>PostgreSQL, Redis, vector store</td><td>Trusted</td><td>Read-only accounts + least privilege</td></tr></tbody></table></div>
+<p>The key design decision: <strong>the sandbox is the only place where untrusted code executes</strong>. Model-generated code runs only here, the container carries CPU / memory / process count limits, the working directory is fixed at <code>/workspace</code>, and it does not share write access with the host file system.</p>
+<h2 id="2-credential-management">2. Credential Management</h2>
+<h3 id="21-the-three-credential-classes-and-their-locations">2.1 The Three Credential Classes and Their Locations</h3>
+<div class="tw"><table><thead><tr><th>Credential</th><th>Location</th><th>Permissions</th><th>Generation</th></tr></thead><tbody><tr><td>Orchestrator internal token</td><td><code>/etc/agentstack/agentstack.conf</code> <code>[orchestrator]</code></td><td>0600</td><td>Randomly generated at provisioning time</td></tr><tr><td>Database passwords (read-write / read-only)</td><td>Same file, section per component</td><td>0600</td><td>Randomly generated at provisioning time</td></tr><tr><td>Image registry credentials</td><td>Same file, <code>[registry]</code></td><td>0600</td><td>Randomly generated at provisioning time</td></tr></tbody></table></div>
+<p><code>prepare_components.sh</code> generates these passwords on site during installation and prints them to the terminal. <strong>Multi-node deployments must fill in the configuration file themselves</strong>, and each node should have independent passwords — do not spread one set of passwords across the whole fleet.</p>
+<h3 id="22-what-must-never-appear-in-the-repository">2.2 What Must Never Appear in the Repository</h3>
+<div class="tw"><table><thead><tr><th>Category</th><th>Constraint</th></tr></thead><tbody><tr><td>Real passwords</td><td>Not allowed in source, configuration templates, unit tests or comments. Use synthetic values such as <code>P@ss!2026</code> in examples</td></tr><tr><td>Real internal addresses</td><td>Documentation and templates use <code>192.0.2.x</code> (the RFC 5737 documentation range) or the <code>&lt;orchestrator-host&gt;</code> placeholder</td></tr><tr><td>Secret files</td><td>Do not commit <code>.env</code>, <code>secrets.json</code> or private keys</td></tr><tr><td>Runtime state</td><td><code>portal/</code>, <code>deploy_jobs/</code>, <code>wizard_state/</code>, <code>reports/</code> do not enter version control</td></tr></tbody></table></div>
+<h3 id="23-rotation">2.3 Rotation</h3>
+<div class="tw"><table><thead><tr><th>Object</th><th>Rotation method</th><th>Impact</th></tr></thead><tbody><tr><td>Orchestrator internal token</td><td>Restart both the orchestrator and the portal after editing configuration</td><td>Every <code>/task</code> call returns 401 in the interim</td></tr><tr><td>Database password</td><td>Change the database and the configuration, restart the affected services</td><td>Brief connection failures</td></tr><tr><td>Gateway key</td><td>Change it in "System Settings → Model Integration" and click "Apply"</td><td>Takes effect in about 15 seconds</td></tr></tbody></table></div>
+<h2 id="3-sandbox-boundary">3. Sandbox Boundary</h2>
+<div class="tw"><table><thead><tr><th>Control</th><th>Default</th><th>Configuration</th></tr></thead><tbody><tr><td>CPU quota</td><td>2 cores</td><td><code>[sandbox_pool] cpu_cores</code></td></tr><tr><td>Memory quota</td><td>2 GB</td><td><code>[sandbox_pool] mem_gb</code></td></tr><tr><td>Process count limit</td><td>256</td><td><code>[sandbox_pool] pids_limit</code></td></tr><tr><td>Idle recycle</td><td>900 seconds</td><td><code>[sandbox_pool] idle_recycle_sec</code></td></tr><tr><td>Egress policy</td><td><code>proxy</code> on fresh installs, <code>open</code> after upgrade</td><td><code>[egress] mode</code></td></tr></tbody></table></div>
+<p>The egress policy is the most important gate for the sandbox:</p>
+<ul>
+<li><code>open</code>: the container has a default route and can reach the network.</li>
+<li><code>proxy</code>: the sandbox network is <code>--internal</code> with no default route, so only the egress proxy (dual-homed) reaches the public network, and <code>egress-allow.txt</code> provides domain allowlisting; <code>HTTP_PROXY</code> is injected into the container.</li>
+</ul>
+<p>Production should use <code>proxy</code> with a minimal allowlist. The switch is an explicit action:</p>
+<pre><code>agentstack-ctl config set egress mode proxy
+# Or: portal &quot;System Settings → Egress Allowlist&quot;</code></pre>
+<h2 id="4-multi-user-isolation">4. Multi-user Isolation</h2>
+<p>Isolation is not applied as filtering in the application layer but at two levels: <strong>identity injection + workspace subtree</strong>.</p>
+<div class="tw"><table><thead><tr><th>Level</th><th>Mechanism</th></tr></thead><tbody><tr><td>Identity</td><td>The server resolves the user from the session; any identity the client claims is discarded</td></tr><tr><td>Files</td><td>Tool reads and writes are confined to that user's <code>/workspace/users/&lt;uid&gt;/</code> subtree</td></tr><tr><td>Sandbox</td><td>A separate container per user, with no volumes shared between containers</td></tr><tr><td>Database</td><td>Business data carries a <code>user_id</code> column, and queries always apply it</td></tr></tbody></table></div>
+<p>Isolation effectiveness can be verified with <code>crossuser_check</code>: attempt to read user B's artifacts as user A, which must fail. See <a href="12-multiuser.html">Multi-user and Isolation</a>.</p>
+<div class="note">the PostgreSQL server and the orchestrator process, and the isolation goal is <strong>preventing accidental operations and unauthorized reads</strong>, not resisting a malicious tenant's attack. When strong isolation is required, deploy a separate instance per tenant.</div>
+<h2 id="5-ssh-operations-mcp">5. SSH Operations MCP</h2>
+<p><code>sshmcp</code> provides remote command execution and is the highest-risk tool. Protection has three levels:</p>
+<div class="tw"><table><thead><tr><th>Level</th><th>Mechanism</th></tr></thead><tbody><tr><td>Policy mode</td><td><code>[security] ssh_policy = enforce</code> enables rule interception</td></tr><tr><td>Rule packs</td><td><code>ssh_rule_packs</code> defaults to <code>base,critical_paths,db</code> — basic dangerous commands, writes to critical paths, direct database access</td></tr><tr><td>Target allowlist</td><td>When <code>ssh_allow_hosts</code> is non-empty, only the listed hosts may be connected</td></tr></tbody></table></div>
+<p>Under <code>enforce</code>, a matching rule rejects execution and requires explicit confirmation rather than silently allowing it. Changing policy packs requires an orchestrator restart.</p>
+<h2 id="6-known-limitations">6. Known Limitations</h2>
+<p>The following are explicit capability boundaries; evaluate them before deployment.</p>
+<div class="tw"><table><thead><tr><th>Limitation</th><th>Impact</th><th>Mitigation</th></tr></thead><tbody><tr><td>Portal and orchestrator listen on the internal network only, without TLS</td><td>Plaintext transport, sniffable on the same segment</td><td>Terminate TLS at a reverse proxy in front; expose only inside a trusted network</td></tr><tr><td>Portal authentication is CAPTCHA + session, not SSO</td><td>No enterprise directory integration</td><td>Put an OIDC proxy in front when SSO is required</td></tr><tr><td>Audit logs are local files</td><td>No centralized collection</td><td>Connect a log collector (filebeat / vector)</td></tr><tr><td>Mock mode does not distinguish authentication</td><td>Intended for loopback tests only, must not be used in production</td><td>Keep <code>inference_mode = real</code> in production</td></tr><tr><td>The sandbox is not strongly isolated</td><td>Shares the host kernel</td><td>For high-security scenarios, use dedicated nodes or a stronger isolation runtime</td></tr><tr><td>No secret custody is provided</td><td>Credentials exist as files</td><td>Integrating a vault or KMS requires custom work</td></tr></tbody></table></div>
+<h2 id="7-reporting-security-issues">7. Reporting Security Issues</h2>
+<p>Do not open a public issue for a security problem. Report it privately using the method in <code>SECURITY.md</code>, including reproduction steps and an impact assessment. The project confirms the issue, fixes it, and discloses it afterwards.</p>
+<hr>
+<p>← <a href="24-development.html">Development and Extension</a> ｜ <a href="26-troubleshooting.html">Troubleshooting Guide</a> →</p>
+<div class="pager"><a href="24-development.html"><span class="lbl">← Previous</span>Development and Extension</a><a class="nxt" href="26-troubleshooting.html"><span class="lbl">Next →</span>Troubleshooting Guide</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

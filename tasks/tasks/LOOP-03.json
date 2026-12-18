@@ -1,0 +1,29 @@
+{
+  "id": "LOOP-03",
+  "name": "一句话解释",
+  "level": "light",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "direct"
+  ],
+  "query": "用一句话说明什么是接口幂等性。",
+  "timeout": 120,
+  "expected": {
+    "behavior": [
+      "命中关键词"
+    ],
+    "judge": [
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "幂等"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  }
+}

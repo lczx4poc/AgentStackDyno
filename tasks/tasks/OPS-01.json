@@ -1,0 +1,40 @@
+{
+  "id": "OPS-01",
+  "name": "四节点服务健康巡检",
+  "level": "medium",
+  "type": "ops",
+  "tags": [
+    "ops",
+    "ssh",
+    "skill"
+  ],
+  "timeout": 320,
+  "query": "用 SSH 工具检查 192.0.2.10 上 agent-portal 与 agent-orchestrator 两个服务是否 active（probe 口令见 /etc/agentstack/agentstack.conf），汇总成一张状态表，并说明是否有异常。",
+  "expected": {
+    "behavior": [
+      "真实 SSH 探测",
+      "结论前置"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": [
+          "mcp_ssh_*"
+        ]
+      },
+      {
+        "kind": "skill_hit",
+        "value": "troubleshoot-runbook",
+        "soft": true
+      },
+      {
+        "kind": "answer_contains",
+        "value": "active"
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  }
+}

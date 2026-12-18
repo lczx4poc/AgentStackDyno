@@ -1,0 +1,28 @@
+apiVersion: contract/v1
+name: evalscope
+version: 1.0.0
+summary: τ-bench 等基准测试环境（EvalScope 1.12 独立 venv，按需运行无常驻端口）
+optional: false
+depends: [gateway]
+soft_depends: []
+ports: []
+healthcheck:
+  type: exec
+  target: "/opt/agentstack/evalscope/venv/bin/evalscope --help"
+  interval: on-demand
+config_schema:
+  - {key: EVALSCOPE_HOME, type: string, default: /opt/agentstack/evalscope, desc: "安装根目录"}
+  - {key: TAU_MODEL, type: string, default: agent-main, desc: "被测模型逻辑名"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: orchestrator
+install:
+  type: venv
+  venv: /opt/agentstack/evalscope/venv
+  extras: "tau-bench 为 PyPI 无包项目，随复原包带 tau-bench-main.zip 离线安装"
+destroy: "rm -rf /opt/agentstack/evalscope"
+notes: "无常驻端口（任务级运行）。报告输出 /opt/agentstack/evalscope/output/。离线 wheels 全量在复原包（144 whl + 7 sdist）。"
+evidence:
+  live_node: agent-01
+  verified: "2026-09-26"
+  ports: []

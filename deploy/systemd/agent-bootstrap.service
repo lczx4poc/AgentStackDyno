@@ -1,0 +1,7 @@
+[Unit]
+Description=/usr/bin/python3 /opt/agentstack/release/deploy_tools/wizard.py
+CollectMode=inactive-or-failed
+[Service]
+Environment="WIZARD_PORT=8300" "PYTHONPATH=/opt/agentstack/release/deploy_tools/vendor"
+ExecStart=
+ExecStart="/usr/bin/python3" "/opt/agentstack/release/deploy_tools/wizard.py"

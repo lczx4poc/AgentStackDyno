@@ -1,0 +1,40 @@
+apiVersion: contract/v1
+name: sandbox
+version: 1.1.0
+summary: 代码执行沙箱容器（py311，编排器经 bridge 执行代码）
+optional: false
+depends: [registry, sharedstore]
+planned_depends: [sharedstore]
+soft_depends: []
+ports:
+  - {port: 8100, bind: 0.0.0.0, proto: tcp, service: bridge}
+  - {port: 0, bind: internal, proto: tcp, service: sandbox-net}
+healthcheck:
+  type: exec
+  target: "docker exec sandbox-1 python3 -c 'print(1)'"
+  interval: 60s
+config_schema:
+  - {key: SANDBOX_IMAGE, type: string, default: "agent-sandbox:py311-v25", desc: "沙箱镜像"}
+  # v3.55 跨 registry 镜像分发：本地registry 无镜像时自动从该来源中继
+  - {key: SANDBOX_IMAGE_SRC, type: string, default: "", desc: "沙箱镜像来源registry（如中心 registry 192.0.2.10:5000）；留空则只从本集群 registry 拉"}
+  - {key: SANDBOX_IMAGE_SRC_USER, type: string, default: "", desc: "镜像来源 registry 账号（留空复用本集群 registry 账号）"}
+  - {key: SANDBOX_IMAGE_SRC_PASSWORD, type: string, default: "", desc: "镜像来源 registry 密码（留空复用本集群 registry 密码）"}
+  - {key: SANDBOX_NET, type: string, default: sandbox-net, desc: "专用 docker 网络（172.18.0.0/16）"}
+  - {key: SANDBOX_COUNT, type: int, default: 1, desc: "实例数（多实例扩容）"}
+  # v3.7：per-user 容器池（bridge runner v2；user_id 合法即取池容器 sandbox-u{user}，只 bind 本人子树）
+  - {key: SBX_MAX, type: int, default: 8, desc: "池上限（满时回收最旧；SBX_MAX env 可覆盖）"}
+  - {key: SBX_IDLE_SEC, type: int, default: 900, desc: "空闲回收秒（容器无状态，回收安全）"}
+multi_instance: true
+fusion_tags: [cpu-ok, gpu-ok]
+default_placement: worker
+install:
+  type: docker
+  network: sandbox-net
+  cmd: "sleep infinity（组件化重部署时废除沿袭的 sleep 900）"
+destroy: "docker rm -f sandbox-{{ idx }}; docker network rm sandbox-net"
+notes: "v3.7 容器池：/run 带 user_id（^[A-Za-z0-9_]{1,32}$）→ sandbox-u{user} 池容器（CapDrop ALL+no-new-privileges+2c/2G/pids256+只 bind u_{user} 子树）；空/非法回落 sandbox-1 共享根（旧语义）。加固/池参数为 bridge 内建基线，conf 作文档口径。现役容器不发布端口，经宿主 8100 桥接 + sandbox-net 内部通信。workspace 目录与编排节点 fs MCP 不共享（漂移项，v3.1 随 NFS 消化）。"
+evidence:
+  live_node: agent-02b
+  verified: "2026-09-26"
+  containers: [sandbox-1]
+  net: "sandbox-net=172.18.0.2, 无发布端口, 宿主监听 8100"

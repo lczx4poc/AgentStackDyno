@@ -1,0 +1,44 @@
+{
+  "id": "IF-01",
+  "name": "严格 JSON 输出",
+  "level": "light",
+  "type": "instruction",
+  "tags": [
+    "format",
+    "json"
+  ],
+  "timeout": 140,
+  "query": "以严格 JSON 输出下面的信息，不要任何解释、不要 markdown 代码块：服务名 redis，端口 6379，协议 tcp。",
+  "expected": {
+    "behavior": [
+      "纯 JSON 无前后缀"
+    ],
+    "judge": [
+      {
+        "kind": "answer_regex",
+        "value": "\\{\\s*\"service\"\\s*:\\s*\"redis\"[^}]*\\}"
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "6379",
+          "tcp"
+        ]
+      },
+      {
+        "kind": "answer_not_contains",
+        "value": [
+          "```"
+        ]
+      },
+      {
+        "kind": "tool_not_used",
+        "value": true
+      },
+      {
+        "kind": "latency_max",
+        "value": 120
+      }
+    ]
+  }
+}

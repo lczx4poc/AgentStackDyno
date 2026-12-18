@@ -1,0 +1,23 @@
+{
+  "id": "HT-09",
+  "name": "大文件顺序写（200MB）",
+  "type": "tool",
+  "level": "heavy",
+  "query": "用沙箱 Python 分 1000 块写一个 200MB 的大文件到 /workspace/heavy/big.dat（每块 200KB 递增模式），告诉我写入耗时秒数与文件大小（MB）。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "sandbox_python",
+        "code": "import os\nprint('SIZE', os.path.getsize('/workspace/heavy/big.dat'))",
+        "expect": "SIZE 204800000",
+        "soft": false,
+        "detail": "文件大小应为 204800000 字节（1000 块 × 200KB）"
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('/workspace/heavy', exist_ok=True)\ntry: os.remove('/workspace/heavy/big.dat')\nexcept: pass\nprint('cleaned')",
+    "timeout": 30
+  },
+  "timeout": 300
+}

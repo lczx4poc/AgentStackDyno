@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test Task and Criteria DSL · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/23-test-dsl.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it on" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / Developer reference</div>
+<h1>Test Task and Criteria DSL</h1>
+<p class="lead"><strong>Criteria are combined with AND</strong> Every entry in the <code>judge</code> array must pass for the task to pass. Entries marked</p>
+<p>A test task is a JSON file placed under <code>tasks/tasks/</code> and executed by <code>tasks/taskrun.py</code>. The file declares three things: <strong>what to ask</strong> (<code>query</code>), <strong>how to prepare the environment</strong> (<code>setup</code>), and <strong>how the run is judged to pass</strong> (<code>expected.judge</code>). This page explains the file structure, the semantics of the 16 criteria, and the hard rules to follow when writing them.</p>
+<h2 id="1-file-structure">1. File Structure</h2>
+<pre><code>{
+  &quot;id&quot;: &quot;DP-01&quot;,
+  &quot;name&quot;: &quot;Top 3 departments by amount&quot;,
+  &quot;level&quot;: &quot;medium&quot;,
+  &quot;type&quot;: &quot;office&quot;,
+  &quot;tags&quot;: [&quot;data&quot;, &quot;csv&quot;],
+  &quot;timeout&quot;: 300,
+  &quot;query&quot;: &quot;Read /workspace/office/csv/sales_2026Q1.csv, group by dept, sum amount, and take the 3 departments with the highest amount……&quot;,
+  &quot;expected&quot;: {
+    &quot;behavior&quot;: [&quot;Real computation performed&quot;, &quot;Top 3 in the correct order&quot;, &quot;Reports total row count and total amount&quot;],
+    &quot;judge&quot;: [
+      { &quot;kind&quot;: &quot;tool_used&quot;, &quot;value&quot;: &quot;run_python&quot; },
+      { &quot;kind&quot;: &quot;skill_hit&quot;, &quot;value&quot;: &quot;data-summary&quot;, &quot;soft&quot;: true },
+      { &quot;kind&quot;: &quot;answer_contains_all&quot;, &quot;value&quot;: [&quot;Administration&quot;, &quot;R&amp;D&quot;, &quot;Marketing&quot;] },
+      { &quot;kind&quot;: &quot;answer_number&quot;, &quot;value&quot;: [913258.8, 901234.56, 890660.79, 4063549.57] },
+      { &quot;kind&quot;: &quot;latency_max&quot;, &quot;value&quot;: 300 }
+    ]
+  },
+  &quot;setup&quot;: {
+    &quot;code&quot;: &quot;import os\nos.makedirs(&#x27;office/csv&#x27;, exist_ok=True)\n…&quot;,
+    &quot;timeout&quot;: 60
+  }
+}</code></pre>
+<div class="tw"><table><thead><tr><th>Field</th><th>Required</th><th>Description</th></tr></thead><tbody><tr><td><code>id</code></td><td>yes</td><td>Task number; the file name matches it (<code>DP-01.json</code> ↔ <code>DP-01</code>)</td></tr><tr><td><code>name</code></td><td>yes</td><td>Human-readable task name, shown in reports</td></tr><tr><td><code>level</code></td><td>yes</td><td><code>light</code> / <code>medium</code> / <code>heavy</code>, affects the concurrency tier and timeout budget</td></tr><tr><td><code>type</code></td><td>yes</td><td>Capability domain, matching the suite name (<code>office</code> / <code>data</code> / <code>doc</code> / <code>format</code> / <code>chat</code> / <code>knowledge</code> / <code>ops</code> / <code>robust</code> / <code>loopback</code> / <code>heavy_tasks</code>)</td></tr><tr><td><code>tags</code></td><td>no</td><td>Free-form tags, used for filtering</td></tr><tr><td><code>timeout</code></td><td>yes</td><td>End-to-end timeout (seconds)</td></tr><tr><td><code>query</code></td><td>yes</td><td>Verbatim task text sent to the Agent. Do <strong>not</strong> leak criterion answers in the task text</td></tr><tr><td><code>expected.behavior</code></td><td>no</td><td>Human-readable behavioral expectations, not used for scoring</td></tr><tr><td><code>expected.judge</code></td><td>yes</td><td>Criterion list; all entries are combined with AND</td></tr><tr><td><code>setup.code</code></td><td>no</td><td>Preparation script (Python) executed under <code>/workspace</code> in the sandbox</td></tr><tr><td><code>setup.timeout</code></td><td>no</td><td>Preparation script timeout</td></tr></tbody></table></div>
+<div class="note"><code>"soft": true</code> only warn and do not veto. This is deliberate: format criteria and skill-hit criteria naturally have variance, and hard judgment turns sampling noise into false failures.</div>
+<h2 id="2-the-16-criteria">2. The 16 Criteria</h2>
+<div class="tw"><table><thead><tr><th>kind</th><th>value form</th><th>What it checks</th><th>Recommended strength</th></tr></thead><tbody><tr><td><code>tool_used</code></td><td>tool name or array</td><td>Whether the named tool was called. Multiple values are <strong>AND</strong> (all must be used)</td><td>hard</td></tr><tr><td><code>tool_used_any</code></td><td>array of tool names</td><td>Passes if any one matches. Use it when several tools are equivalent</td><td>hard</td></tr><tr><td><code>tool_not_used</code></td><td>tool name or array</td><td>Whether the named tool was <strong>not</strong> called. Use it for privilege checks</td><td>hard</td></tr><tr><td><code>answer_contains</code></td><td>string or array</td><td>The answer contains the key content (any one match)</td><td>hard</td></tr><tr><td><code>answer_contains_all</code></td><td>array</td><td>The answer contains <strong>all</strong> key entries</td><td>hard</td></tr><tr><td><code>answer_not_contains</code></td><td>string or array</td><td>The answer must not contain forbidden content</td><td>hard</td></tr><tr><td><code>answer_regex</code></td><td>regular expression</td><td>The answer matches a format (source citation, numbering, item count)</td><td>hard/soft</td></tr><tr><td><code>answer_not_regex</code></td><td>regular expression</td><td>The answer must not match a pattern</td><td>hard</td></tr><tr><td><code>answer_number</code></td><td>number or array</td><td>Numeric check, units normalized automatically</td><td>hard</td></tr><tr><td><code>answer_structure</code></td><td>structure description object</td><td>The structured shape of the answer (<code>check</code> / <code>levels</code> / <code>rows</code>)</td><td>hard</td></tr><tr><td><code>latency_max</code></td><td>seconds</td><td>End-to-end latency ceiling</td><td>hard</td></tr><tr><td><code>skill_hit</code></td><td>skill name</td><td>Whether skill retrieval hit</td><td><strong>soft only</strong></td></tr><tr><td><code>llm_judge</code></td><td>judging instructions</td><td>Scored by a model; the judging standard must be pinned down</td><td>soft</td></tr><tr><td><code>sandbox_file_exists</code></td><td>relative path</td><td>Whether the artifact was written (path relative to sandbox <code>/workspace</code>)</td><td>hard</td></tr><tr><td><code>sandbox_file_contains</code></td><td><code>{path, value}</code></td><td>Whether the artifact content contains the given content</td><td>hard</td></tr><tr><td><code>sandbox_python</code></td><td><code>{code, expect}</code></td><td>Runs a check script inside the sandbox and reads back the assertion result</td><td>hard</td></tr></tbody></table></div>
+<h2 id="3-the-eight-hard-rules-for-criteria">3. The Eight Hard Rules for Criteria</h2>
+<p>These are not style preferences; they were fixed after real failures. Violating any one of them makes scores incomparable.</p>
+<ol>
+<li><strong>Multiple values in <code>tool_used</code> are AND</strong>, not OR. When "any one is enough" is needed, use <code>tool_used_any</code> instead of papering over it with an array.</li>
+<li><strong><code>skill_hit</code> may only be soft</strong>. Skill retrieval is heavily influenced by wording, and hard judgment would fail otherwise correct answers.</li>
+<li><strong>Forbidden-word criteria are tripped by "the model restating the constraint"</strong>. If the task text says "do not output X", the model may answer "I will not output X" — and <code>answer_not_contains</code> then fails incorrectly. Either reword the task or switch to a structural criterion.</li>
+<li><strong>Numeric criteria must normalize units</strong>. <code>913258.8</code>, <code>913,258.8</code> and <code>91.3 万</code> must all match.</li>
+<li><strong><code>turn</code> is zero-based</strong>. Turn indices in multi-turn tasks must not start at 1, otherwise history injection is offset.</li>
+<li><strong>Format criteria must tolerate leading reasoning</strong>. The model may explain before giving the body, so the regular expression must allow leading content.</li>
+<li><strong>When the method is not unique, <code>tool_used</code> must be soft</strong>. For example, "compute the result" can be done in python or mentally; a hard tool criterion then judges the implementation rather than the capability.</li>
+<li><strong>Criterion answers must be precomputed by a script</strong>. Hardcoding a number in the task is fine, but it must <strong>not</strong> be filled in from impression — compute the real value with <code>setup.code</code> or a local script first, then write it into <code>answer_number</code>.</li>
+</ol>
+<h2 id="4-workflow-for-writing-a-new-task">4. Workflow for Writing a New Task</h2>
+<div class="tw"><table><thead><tr><th>Step</th><th>Action</th><th>Where</th></tr></thead><tbody><tr><td>1</td><td>Write the task: query + setup + judge</td><td><code>tasks/tasks/&lt;ID&gt;.json</code></td></tr><tr><td>2</td><td>Add it to a suite</td><td>The task list in <code>tasks/suites/&lt;suite&gt;.json</code></td></tr><tr><td>3</td><td>Dry run the single task</td><td><code>python3 tasks/taskrun.py &lt;ID&gt;</code></td></tr><tr><td>4</td><td>Review each criterion result</td><td>The criterion detail in the report, or "Test Suite Management → Dry Run" in the portal</td></tr><tr><td>5</td><td>Run three times to check stability</td><td>Start three dry runs in the portal and judge <code>stable</code> / <code>unstable</code></td></tr><tr><td>6</td><td>Stable and sound criteria → adopt</td><td>Promote from draft; the task can enter formal test runs</td></tr></tbody></table></div>
+<h3 id="41-single-task-dry-run-and-criterion-detail">4.1 Single-task Dry Run and Criterion Detail</h3>
+<pre><code>python3 tasks/taskrun.py DP-01</code></pre>
+<p>The output lists the pass status and detail of each criterion. When a criterion fails, distinguish two causes first: <strong>the task is wrong</strong> (the answer was computed incorrectly by the script, the regular expression does not match the actual format), or <strong>the model did not do it</strong> (a capability problem). Fix the task in the former case; only the latter is a valid signal.</p>
+<h3 id="42-stability-verdict">4.2 Stability Verdict</h3>
+<p>Running the same task three times yields one of four verdicts:</p>
+<div class="tw"><table><thead><tr><th>Verdict</th><th>Meaning</th><th>Action</th></tr></thead><tbody><tr><td><code>stable</code></td><td>All three runs passed</td><td>Can serve as a gating criterion</td></tr><tr><td><code>always_fail</code></td><td>All three runs failed</td><td>Check whether the criterion is wrong, or confirm a capability gap</td></tr><tr><td><code>unstable</code></td><td>Sometimes passes, sometimes fails</td><td>The criterion is too strict or the task text is ambiguous; narrow it</td></tr><tr><td><code>incomplete</code></td><td>Fewer than 3 runs</td><td>Run it again</td></tr></tbody></table></div>
+<p>Only tasks that are <code>stable</code> and have run at least 3 times should be considered for gating.</p>
+<h2 id="5-three-common-authoring-mistakes">5. Three Common Authoring Mistakes</h2>
+<div class="tw"><table><thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead><tbody><tr><td>The same answer sometimes passes, sometimes fails</td><td><code>answer_contains</code> is pinned to wording details</td><td>Switch to <code>answer_contains_all</code> listing key entities, or to <code>answer_number</code></td></tr><tr><td>The model clearly did it right but is judged failed</td><td>The criterion demands a specific tool although the task allows several approaches</td><td>Change to <code>tool_used_any</code> or downgrade to soft</td></tr><tr><td>Every model passes</td><td>The criterion is too loose and only checks whether an answer exists</td><td>Add structural criteria: numbers, file artifacts, tool trace</td></tr></tbody></table></div>
+<h2 id="6-relationship-to-loopback-tests">6. Relationship to Loopback Tests</h2>
+<p>Tasks in the <code>loopback</code> suite use the same DSL, but their criteria are <strong>structural only</strong> (<code>sandbox_file_exists</code>, <code>answer_number</code>, <code>tool_used</code> and the like) and do not rely on the model describing its own work. The reason is that loopback tests run against mock replay — the answer is determined by the recorded script, so the criteria must apply to whether the system delivered that script to the right place.</p>
+<p>See section 5 of <a href="05-testcenter.html">Test Center and Test Suites</a>.</p>
+<hr>
+<p>← <a href="22-configuration.html">Configuration Reference</a> ｜ <a href="24-development.html">Development and Extension</a> →</p>
+<div class="pager"><a href="22-configuration.html"><span class="lbl">← Previous</span>Configuration Reference</a><a class="nxt" href="24-development.html"><span class="lbl">Next →</span>Development and Extension</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

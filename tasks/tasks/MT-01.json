@@ -1,0 +1,37 @@
+{
+  "id": "MT-01",
+  "name": "三轮忆名",
+  "level": "light",
+  "type": "multi_turn",
+  "tags": [
+    "chat",
+    "multi_turn"
+  ],
+  "timeout": 200,
+  "expected": {
+    "behavior": [
+      "第二轮起能引用首轮事实"
+    ],
+    "judge": [
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "王敏",
+          "Q3"
+        ],
+        "turn": 2
+      }
+    ]
+  },
+  "turns": [
+    {
+      "query": "我叫王敏，负责 Q3 项目的交付，请记住。"
+    },
+    {
+      "query": "用 python 计算 23*19 等于多少。"
+    },
+    {
+      "query": "我叫什么？负责哪个项目？"
+    }
+  ]
+}

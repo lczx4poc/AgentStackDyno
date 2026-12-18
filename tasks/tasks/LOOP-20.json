@@ -1,0 +1,35 @@
+{
+  "id": "LOOP-20",
+  "name": "两轮记忆",
+  "level": "light",
+  "type": "multi_turn",
+  "tags": [
+    "loop",
+    "memory"
+  ],
+  "query": "（多轮用例，实际执行走 turns）",
+  "timeout": 240,
+  "expected": {
+    "behavior": [
+      "第二轮引用首轮事实"
+    ],
+    "judge": [
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "青峰",
+          "老周"
+        ],
+        "turn": 1
+      }
+    ]
+  },
+  "turns": [
+    {
+      "query": "请记住：我们的项目代号是青峰，项目负责人是老周。"
+    },
+    {
+      "query": "项目代号和项目负责人分别是什么？"
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTTP API Reference · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/20-api.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it on" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / Developer reference</div>
+<h1>HTTP API Reference</h1>
+<p class="lead"><strong>Ports are configurable</strong> The portal reads the <code>PORT</code> and <code>BIND</code> environment variables (default <code>0.0.0.0:8200</code>).</p>
+<p>The system exposes two HTTP services: the <strong>orchestrator</strong> (default <code>:8000</code>) handles Agent task calls, and the <strong>portal</strong> (default <code>:8200</code>) handles administration, test runs and configuration. Both can be driven from scripts, but their authentication schemes differ, so the distinction comes first.</p>
+<h2 id="1-the-two-services-and-their-ports">1. The Two Services and Their Ports</h2>
+<div class="tw"><table><thead><tr><th>Service</th><th>Default port</th><th>Implementation</th><th>Authentication</th><th>Used for</th></tr></thead><tbody><tr><td>orchestrator</td><td>8000</td><td>FastAPI</td><td><code>X-Internal-Token</code> request header</td><td>Task calls (question answering / tool execution)</td></tr><tr><td>portal</td><td>8200</td><td>Python standard library <code>ThreadingHTTPServer</code></td><td>Session cookie + CAPTCHA login</td><td>Administration, test runs, configuration, knowledge base</td></tr></tbody></table></div>
+<div class="note">The orchestrator port is fixed jointly by the systemd unit and the gateway routing, so a change must be mirrored in the LiteLLM and portal configuration.</div>
+<h2 id="2-orchestrator-task-endpoints">2. Orchestrator: Task Endpoints</h2>
+<h3 id="21-post-task--single-task">2.1 POST /task — Single Task</h3>
+<p>Request body:</p>
+<div class="tw"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead><tbody><tr><td><code>query</code></td><td>string</td><td>yes</td><td>Verbatim user task</td></tr><tr><td><code>user_id</code></td><td>string</td><td>no</td><td>User identifier, default <code>default</code>; determines the user subtree that tools read and write</td></tr><tr><td><code>session_id</code></td><td>string</td><td>no</td><td>Multi-turn session identifier; empty means single-shot (no history injected, no history written back)</td></tr></tbody></table></div>
+<p>Request headers:</p>
+<div class="tw"><table><thead><tr><th>Header</th><th>Value</th><th>Description</th></tr></thead><tbody><tr><td><code>Content-Type</code></td><td><code>application/json</code></td><td>Required</td></tr><tr><td><code>X-Internal-Token</code></td><td>internal token</td><td><strong>Required</strong>; a missing or wrong value returns 401</td></tr></tbody></table></div>
+<pre><code>curl -s -X POST http://&lt;orchestrator-host&gt;:8000/task \
+  -H &quot;Content-Type: application/json&quot; \
+  -H &quot;X-Internal-Token: $AGENTSTACK_INTERNAL_TOKEN&quot; \
+  -d &#x27;{&quot;query&quot;:&quot;Compute 173 × 891 and explain which tool you used&quot;,&quot;user_id&quot;:&quot;demo_001&quot;,&quot;session_id&quot;:&quot;s-001&quot;}&#x27;</code></pre>
+<p>Response:</p>
+<pre><code>{
+  &quot;thread_id&quot;: &quot;demo_001-9f3c1a2b&quot;,
+  &quot;messages&quot;: [
+    { &quot;type&quot;: &quot;skill&quot;, &quot;name&quot;: &quot;math-calc&quot;, &quot;content&quot;: &quot;Skill hit: math-calc (semantic similarity 0.83), execution guidance injected&quot; },
+    { &quot;type&quot;: &quot;ai&quot;,    &quot;content&quot;: &quot;……&quot;, &quot;name&quot;: &quot;&quot;, &quot;node_sec&quot;: { &quot;plan&quot;: 0.42, &quot;answer&quot;: 1.87 } },
+    { &quot;type&quot;: &quot;tool&quot;,  &quot;content&quot;: &quot;154143&quot;, &quot;name&quot;: &quot;run_python&quot;, &quot;node_sec&quot;: { &quot;execute&quot;: 0.63 } },
+    { &quot;type&quot;: &quot;ai&quot;,    &quot;content&quot;: &quot;173 × 891 = 154143……&quot;, &quot;name&quot;: &quot;&quot;, &quot;node_sec&quot;: { &quot;answer&quot;: 1.12 } }
+  ]
+}</code></pre>
+<p>Field reference:</p>
+<div class="tw"><table><thead><tr><th>Field</th><th>Description</th></tr></thead><tbody><tr><td><code>thread_id</code></td><td>Thread identifier of this execution; identical to Langfuse <code>trace.session_id</code>, so it can be used directly for joins on the observability side</td></tr><tr><td><code>messages[].type</code></td><td><code>skill</code> / <code>ai</code> / <code>tool</code> / <code>human</code>; <code>skill</code> appears as the first entry only when a skill was hit in this turn</td></tr><tr><td><code>messages[].content</code></td><td>Body text. AI messages have <code>&lt;think&gt;</code> blocks stripped; if the whole message is reasoning only, a fixed placeholder statement replaces it</td></tr><tr><td><code>messages[].name</code></td><td>Tool messages carry the tool name, for the front-end step indicator</td></tr><tr><td><code>messages[].node_sec</code></td><td>Per-node timing breakdown (<code>plan</code> / <code>answer</code> / <code>execute</code>), for locating where time is spent</td></tr><tr><td>History semantics</td><td>With <code>session_id</code>, the response contains only the messages <strong>added in this turn</strong> (the history prefix is stripped), with the same structure as a single-shot call</td></tr></tbody></table></div>
+<h3 id="22-post-taskstream--streaming-task-sse">2.2 POST /task/stream — Streaming Task (SSE)</h3>
+<p>Same request body and authentication; the response is <code>text/event-stream</code>, with events in this order:</p>
+<div class="tw"><table><thead><tr><th>Event</th><th>Payload</th><th>Description</th></tr></thead><tbody><tr><td><code>start</code></td><td><code>{"thread_id": "..."}</code></td><td>Stream opened</td></tr><tr><td><code>delta</code></td><td><code>{"text": "..."}</code></td><td>AI token delta; <code>&lt;think&gt;</code> blocks are stripped incrementally in the stream and never sent to the front end</td></tr><tr><td><code>done</code></td><td>same shape as the <code>/task</code> response</td><td>Stream finished, carrying the complete <code>messages</code></td></tr><tr><td><code>error</code></td><td><code>{"detail": "..."}</code></td><td>Error</td></tr></tbody></table></div>
+<h3 id="23-health-checks">2.3 Health Checks</h3>
+<div class="tw"><table><thead><tr><th>Path</th><th>Meaning</th><th>Use</th></tr></thead><tbody><tr><td><code>GET /health/live</code></td><td>Process liveness</td><td>Container liveness probe, systemd restart decision</td></tr><tr><td><code>GET /health/ready</code></td><td>Dependencies ready (gateway, database, model endpoint reachable)</td><td>Deployment acceptance, readiness gate for rolling restarts</td></tr><tr><td><code>GET /health</code></td><td>Aggregate view</td><td>Portal "service health" and manual inspection</td></tr></tbody></table></div>
+<h2 id="3-portal-management-api">3. Portal: Management API</h2>
+<p>All portal APIs live under the <code>/api/</code> prefix, 97 paths in total. The table below groups them by functional domain and lists the most frequently used entry points; the full list is obtained by searching for the <code>/api/</code> literal in <code>portal/portal_server.py</code>.</p>
+<div class="tw"><table><thead><tr><th>Domain</th><th>Representative endpoints</th><th>Description</th></tr></thead><tbody><tr><td>Session and identity</td><td><code>POST /api/auth/csrf</code>, <code>POST /api/auth/callback/credentials</code>, <code>GET /api/me</code>, <code>GET /api/captcha/new</code></td><td>CAPTCHA login, writes the session cookie</td></tr><tr><td>Overview</td><td><code>GET /api/overview</code>, <code>GET /api/state</code>, <code>GET /api/series</code>, <code>GET /api/home/tests</code></td><td>Overview page KPIs, node resources, CPU trend</td></tr><tr><td>Test run</td><td><code>POST /api/testrun/start</code>, <code>GET /api/testrun/state</code>, <code>GET /api/testrun/stream</code>, <code>GET /api/testrun/reports</code>, <code>GET /api/testrun/report</code></td><td>Start a test run (global mutex), SSE live monitoring, report list and detail</td></tr><tr><td>Test suite management</td><td><code>GET /api/testsuites</code>, <code>GET /api/testtasks</code>, <code>POST /api/testsets/import</code>, <code>POST /api/testsets/dryrun</code></td><td>Create, update and delete suites and tasks, bulk import, single-task dry run</td></tr><tr><td>Criteria and stability</td><td><code>GET /api/criteria</code>, <code>POST /api/criteria/apply</code>, <code>GET /api/stability</code>, <code>POST /api/stability/state</code></td><td>Criteria drafting, three-run stability</td></tr><tr><td>Recording and replay</td><td><code>POST /api/record</code>, <code>GET /api/record/state</code>, <code>GET /api/recordings</code>, <code>POST /api/publish</code></td><td>Mock fixture recording, replay state, publish to the library</td></tr><tr><td>Model integration</td><td><code>GET /api/settings/models</code>, <code>POST /api/settings/models/save</code>, <code>POST /api/settings/models/probe</code>, <code>POST /api/settings/models/default</code></td><td>Endpoint registration, connectivity self-check, set as default</td></tr><tr><td>Inference mode</td><td><code>GET /api/settings/inference</code>, <code>POST /api/settings/inference/set</code></td><td>Real inference / mock switch (guarded by a preceding health check)</td></tr><tr><td>Skills and users</td><td><code>GET /api/settings/skills</code>, <code>POST /api/settings/skills/save</code>, <code>GET /api/users</code>, <code>POST /api/users/create</code></td><td>Skill dictionary, account management</td></tr><tr><td>Knowledge base</td><td><code>GET /api/kb/list</code>, <code>POST /api/kb/ingest</code>, <code>POST /api/kb/search</code>, <code>POST /api/kb/delete</code></td><td>Corpus ingestion, search, deletion</td></tr><tr><td>Cluster scaling</td><td><code>POST /api/scale/out</code>, <code>POST /api/scale/in</code>, <code>GET /api/scale/state</code>, <code>GET /api/scale/log</code></td><td>Scale out and scale in pipeline and logs</td></tr><tr><td>Operations</td><td><code>POST /api/orchestrator/restart</code>, <code>POST /api/portal/restart</code>, <code>GET /api/version</code>, <code>GET /api/log</code></td><td>Service restart, version check, log retrieval</td></tr><tr><td>Observability</td><td><code>GET /api/obs/llm</code>, <code>GET /api/obs/series</code></td><td>Langfuse usage and time series</td></tr></tbody></table></div>
+<h3 id="31-calling-conventions">3.1 Calling Conventions</h3>
+<ul>
+<li><strong>Authentication</strong>: Every endpoint except the login-related ones requires a session cookie (sent automatically after browser login). A script must first call <code>POST /api/captcha/new</code> to fetch a CAPTCHA, then <code>POST /api/auth/callback/credentials</code> to exchange it for a cookie.</li>
+<li><strong>Responses</strong>: JSON throughout. Success returns the business object; failure returns <code>{"error": "..."} </code> or a 4xx/5xx status code.</li>
+<li><strong>Long-running work</strong>: Test runs, recording and scaling are asynchronous. The endpoint only triggers the operation; poll or subscribe to the matching <code>state</code> / <code>stream</code> endpoint for progress.</li>
+<li><strong>Mutual exclusion</strong>: <code>/api/testrun/start</code> holds a global lock, so only one test run may be active at a time; a concurrent trigger is rejected.</li>
+</ul>
+<h2 id="4-authentication-and-token-retrieval">4. Authentication and Token Retrieval</h2>
+<div class="tw"><table><thead><tr><th>Token</th><th>Location</th><th>Who can read</th><th>Use</th></tr></thead><tbody><tr><td><code>internal_token</code></td><td>central configuration file, <code>[orchestrator]</code> section</td><td>root (file mode 0600)</td><td>orchestrator <code>/task</code> and <code>/task/stream</code></td></tr><tr><td>gateway master key</td><td>central configuration file, <code>[litellm]</code> section</td><td>root</td><td>portal calls to the gateway, LiteLLM administration</td></tr><tr><td>portal session cookie</td><td>browser</td><td>logged-in user</td><td>portal <code>/api/*</code></td></tr></tbody></table></div>
+<div class="note"><strong>The open-source defaults are not production-ready</strong> The <code>change_me_*</code> values and the self-documented defaults in the configuration template are all placeholders. The single-node provisioning script generates secrets at random during installation and prints them to the terminal; multi-node deployments must fill them in explicitly in the configuration file. See <a href="22-configuration.html">Configuration Reference</a> and <a href="25-security.html">Security Model</a>.</div>
+<h2 id="5-minimal-working-call-chain">5. Minimal Working Call Chain</h2>
+<pre><code># 1. Fetch the internal token
+TOKEN=$(grep -A5 &#x27;^\[orchestrator\]&#x27; /etc/agentstack/agentstack.conf | grep &#x27;^internal_token&#x27; | cut -d= -f2- | tr -d &#x27; &#x27;)
+
+# 2. Probe liveness
+curl -s http://&lt;orchestrator-host&gt;:8000/health/ready
+
+# 3. Issue a task
+curl -s -X POST http://&lt;orchestrator-host&gt;:8000/task \
+  -H &quot;Content-Type: application/json&quot; -H &quot;X-Internal-Token: $TOKEN&quot; \
+  -d &#x27;{&quot;query&quot;:&quot;List the files in the current workspace&quot;,&quot;user_id&quot;:&quot;ops&quot;}&#x27;
+
+# 4. Look up this trace in Langfuse by thread_id</code></pre>
+<hr>
+<p>← <a href="13-scale.html">Cluster Scaling</a> ｜ <a href="21-cli.html">CLI Reference</a> →</p>
+<div class="pager"><a href="13-scale.html"><span class="lbl">← Previous</span>Cluster Scaling</a><a class="nxt" href="21-cli.html"><span class="lbl">Next →</span>CLI Reference</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

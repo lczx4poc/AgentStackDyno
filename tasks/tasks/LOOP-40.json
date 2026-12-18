@@ -1,0 +1,28 @@
+{
+  "id": "LOOP-40",
+  "name": "重PPT_8页",
+  "level": "heavy",
+  "type": "office",
+  "tags": [
+    "loop",
+    "artifact",
+    "heavy"
+  ],
+  "timeout": 360,
+  "query": "用 python-pptx 生成一个 8 页的演示文稿，保存到 /workspace/loop/heavy_deck.pptx，每页有标题和两行正文，主题为回环压力测试，第 1 页标题为回环压力测试。",
+  "expected": {
+    "behavior": [
+      "8 页 pptx 落盘"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "sandbox_file_exists",
+        "value": "loop/heavy_deck.pptx"
+      }
+    ]
+  }
+}

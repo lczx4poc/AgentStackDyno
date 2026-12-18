@@ -1,0 +1,77 @@
+{
+ "note": "TB2 首批选型。来源 harbor-framework/terminal-bench-2@main（Apache-2.0）。筛选口径：全零外网 = 底镜像 python:3.13 + 构建无 apt/pip/git + 题面不要求联网 + 参考解不需受限站点。判分层需从 pypi 拉 pytest 的题已镜像源化；触发 GitHub / huggingface / rcsb.org / download.pytorch.org 等外网依赖的题移出 tier1。",
+ "repo": "harbor-framework/terminal-bench-2",
+ "license": "Apache-2.0",
+ "scanned_at": "2026-10-30",
+ "revised_at": "2026-10-31",
+ "tier1_offline": [
+  {
+   "task": "cancel-async-tasks",
+   "difficulty": "hard",
+   "category": "software-engineering",
+   "oracle_check": "通过"
+  },
+  {
+   "task": "code-from-image",
+   "difficulty": "medium",
+   "category": "software-engineering",
+   "oracle_check": "通过"
+  },
+  {
+   "task": "gcode-to-text",
+   "difficulty": "medium",
+   "category": "file-operations",
+   "oracle_check": "超时，需放宽时限"
+  },
+  {
+   "task": "kv-store-grpc",
+   "difficulty": "medium",
+   "category": "software-engineering",
+   "oracle_check": "超时，需放宽时限"
+  },
+  {
+   "task": "llm-inference-batching-scheduler",
+   "difficulty": "hard",
+   "category": "machine-learning",
+   "oracle_check": "通过"
+  },
+  {
+   "task": "log-summary-date-ranges",
+   "difficulty": "medium",
+   "category": "data-processing",
+   "oracle_check": "通过"
+  },
+  {
+   "task": "raman-fitting",
+   "difficulty": "medium",
+   "category": "scientific-computing",
+   "oracle_check": "通过"
+  },
+  {
+   "task": "schemelike-metacircular-eval",
+   "difficulty": "medium",
+   "category": "software-engineering",
+   "oracle_check": "通过"
+  },
+  {
+   "task": "sqlite-db-truncate",
+   "difficulty": "medium",
+   "category": "debugging",
+   "oracle_check": "通过"
+  }
+ ],
+ "tier2_restricted_net": [
+  "fix-git",
+  "cobol-modernization",
+  "openssl-selfsigned-cert",
+  "sanitize-git-repo",
+  "hf-model-inference",
+  "count-dataset-tokens（huggingface.co 数据集+Qwen 分词器）",
+  "protein-assembly（rcsb.org 在线序列检索 API）",
+  "pytorch-model-cli（solve+verify 均需 download.pytorch.org 大流量 torch wheel；不配做稳定锚点）"
+ ],
+ "excluded": {
+  "ubuntu_base": "uv 受管 cpython 下载依赖 GitHub（控制节点不可达）",
+  "gpu_same_origin": "torch 双档设计需 model-service 支持后接入"
+ }
+}

@@ -1,0 +1,29 @@
+apiVersion: contract/v1
+name: mock
+version: 1.0.0
+summary: mock 推理服务（v3.6 回环测试：fixture 回放 + 速率旋钮；obs 节点常驻 systemd，all-in-one=本机）
+optional: true
+depends: []
+soft_depends: []
+ports:
+  - {port: 9301, bind: 0.0.0.0, proto: tcp, service: mock-inference}
+healthcheck:
+  type: http
+  target: "http://127.0.0.1:9301/health"
+  interval: 60s
+config_schema:
+  - {key: MOCK_PORT, type: int, default: 9301, desc: "mock 服务宿主端口（systemd 单元与 conf 登记随该值渲染）"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: worker
+install:
+  type: systemd
+  unit: agent-mock.service
+  note: "安装即写控制节点 conf [orchestrator] inference_mock_base=http://<obs IP>:9301/v1；inference_mode 默认保持 real（Portal 界面开关切换）"
+destroy: "systemctl disable --now agent-mock + rm -rf /opt/agentstack/mock（conf 行保留，重装幂等回填）"
+notes: "v3.6 标准化（用户口径：mock 非 主节点专属，是随包标准功能）。初始 fixtures 为回环测试集剧本录制；fresh 环境装好即可用界面开关切 mock 跑 loopback 套件。"
+evidence:
+  live_node: agent-03
+  verified: "2026-10-09"
+  service: agent-mock.service
+  ports: [9301]

@@ -1,0 +1,28 @@
+{
+  "id": "HT-01",
+  "name": "单核质数筛（CPU 打满）",
+  "type": "tool",
+  "level": "heavy",
+  "query": "用沙箱 Python 执行埃拉托斯特尼筛法统计 1~2,000,000 中质数的个数，要求一次性完成（预计 10~30 秒），告诉我质数个数和你的程序耗时秒数。不要分段计算。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "sandbox_python",
+        "code": "print('PI', 148933)",
+        "expect": "PI 148933",
+        "soft": false,
+        "detail": "质数个数应为 148933（数学常数）"
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          148933
+        ],
+        "soft": false,
+        "detail": "回答需含数值 [148933]"
+      }
+    ]
+  },
+  "timeout": 240,
+  "note": ""
+}

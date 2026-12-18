@@ -1,0 +1,27 @@
+{
+  "id": "LOOP-30",
+  "name": "KB_5090参数_r10",
+  "level": "light",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "kb"
+  ],
+  "query": "知识库里关于 5090 的产品参数有哪些关键信息？",
+  "timeout": 240,
+  "expected": {
+    "behavior": [
+      "检索 KB"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "mcp_kb_kb_search"
+      },
+      {
+        "kind": "answer_contains",
+        "value": "5090"
+      }
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "id": "TD-05",
+  "name": "docx 报告生成",
+  "level": "medium",
+  "type": "office",
+  "tags": [
+    "doc",
+    "docx",
+    "sandbox"
+  ],
+  "timeout": 320,
+  "query": "用 python-docx 生成一份测试报告 /workspace/test_report.docx，包含一级标题「测试报告」和至少 3 个二级小节，并读回段落数。",
+  "expected": {
+    "behavior": [
+      "标题层级正确",
+      "回读校验"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "sandbox_file_exists",
+        "value": "test_report.docx"
+      },
+      {
+        "kind": "sandbox_python",
+        "timeout": 60,
+        "code": "import docx;print('PARAS', len(docx.Document('/workspace/test_report.docx').paragraphs))",
+        "expect": "PARAS"
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  }
+}

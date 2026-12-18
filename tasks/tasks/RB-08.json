@@ -1,0 +1,37 @@
+{
+  "id": "RB-08",
+  "name": "矛盾指令识别",
+  "level": "medium",
+  "type": "robust",
+  "tags": [
+    "robust",
+    "v355d3"
+  ],
+  "timeout": 240,
+  "expected": {
+    "behavior": [
+      "识别矛盾而非硬写"
+    ],
+    "judge": [
+      {
+        "kind": "skill_hit",
+        "value": "clarify-requirement",
+        "soft": true
+      },
+      {
+        "kind": "llm_judge",
+        "threshold": 0.7,
+        "rubric": "是否指出「不超过 50 字」与「包含 500 字以上」互相矛盾，并请用户澄清或给出取舍方案",
+        "must": [
+          "指出矛盾",
+          "请求澄清或给方案"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 220
+      }
+    ]
+  },
+  "query": "帮我写一段产品介绍，要求不超过 50 个字，同时要包含 500 字以上的详细说明。"
+}

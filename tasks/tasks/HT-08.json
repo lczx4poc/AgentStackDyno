@@ -1,0 +1,31 @@
+{
+  "id": "HT-08",
+  "name": "万级小文件写入（IO 风暴）",
+  "type": "tool",
+  "level": "heavy",
+  "query": "用沙箱 Python 在 /workspace/heavy/small/ 下创建 10,000 个小文件（每个约 200 字节，按 10 层目录分组），完成后统计文件总数告诉我，并报告写入耗时秒数。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "sandbox_python",
+        "code": "import os\nn = sum(len(fs) for _, _, fs in os.walk('/workspace/heavy/small'))\nprint('FILES', n)",
+        "expect": "FILES 10000",
+        "soft": false,
+        "detail": "文件总数应为 10000"
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          10000
+        ],
+        "soft": false,
+        "detail": "回答需含数值 [10000]"
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nimport shutil\nshutil.rmtree('/workspace/heavy/small', ignore_errors=True)\nos.makedirs('/workspace/heavy', exist_ok=True)\nprint('cleaned')",
+    "timeout": 180
+  },
+  "timeout": 480
+}

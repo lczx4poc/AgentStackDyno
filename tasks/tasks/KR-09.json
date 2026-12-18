@@ -1,0 +1,35 @@
+{
+ "id": "KR-09",
+ "name": "网页取数（fetch 工具）",
+ "level": "light",
+ "type": "tool",
+ "tags": [
+  "kb",
+  "fetch",
+  "tool"
+ ],
+ "timeout": 160,
+ "query": "用 fetch 工具获取 http://127.0.0.1:8200/api/version 的内容，告诉我其中 version 字段的值，并说明这个字段代表什么。",
+ "expected": {
+  "behavior": [
+   "真实抓取",
+   "字段语义说明"
+  ],
+  "judge": [
+   {
+    "kind": "tool_used",
+    "value": [
+     "mcp_fetch*"
+    ]
+   },
+   {
+    "kind": "answer_regex",
+    "value": "v\\d+\\.\\d+(-D\\d+)?"
+   },
+   {
+    "kind": "latency_max",
+    "value": 120
+   }
+  ]
+ }
+}

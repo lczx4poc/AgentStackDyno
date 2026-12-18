@@ -1,0 +1,40 @@
+{
+  "id": "KR-03",
+  "name": "故障现象定位处置步骤",
+  "level": "medium",
+  "type": "retrieval",
+  "tags": [
+    "kb",
+    "troubleshoot"
+  ],
+  "timeout": 240,
+  "query": "查知识库：对话时提示『仅有内置工具』，是什么现象？根因是什么？处置步骤是什么？",
+  "expected": {
+    "behavior": [
+      "现象+根因+处置三段"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": [
+          "mcp_kb_kb_search"
+        ]
+      },
+      {
+        "kind": "answer_contains",
+        "value": "MCP"
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "重启",
+          "加载失败"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 200
+      }
+    ]
+  }
+}

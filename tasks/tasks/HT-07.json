@@ -1,0 +1,26 @@
+{
+  "id": "HT-07",
+  "name": "内存峰值字节数组（300MB）",
+  "type": "tool",
+  "level": "heavy",
+  "query": "用沙箱 Python 分配一个 300,000,000 字节的 bytearray 并填充递增模式，计算全部字节的 CRC 或校验和，告诉我校验和数值与耗时秒数，然后释放内存。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "answer_number",
+        "value": [
+          300000000
+        ],
+        "soft": false,
+        "detail": "字节数应为 300000000"
+      },
+      {
+        "kind": "llm_judge",
+        "value": 0.6,
+        "soft": false,
+        "detail": "应给出校验和并完成释放"
+      }
+    ]
+  },
+  "timeout": 300
+}

@@ -1,0 +1,45 @@
+{
+  "id": "OPS-03",
+  "name": "日志错误频次统计",
+  "level": "heavy",
+  "type": "ops",
+  "tags": [
+    "ops",
+    "ssh",
+    "log"
+  ],
+  "timeout": 400,
+  "query": "用 SSH 工具统计 192.0.2.10 上 agent-portal 最近 200 行日志里出现频次最高的错误类型（root 口令见 /etc/agentstack/agentstack.conf），给出频次、首次出现位置，并给出根因假设与验证命令。",
+  "expected": {
+    "behavior": [
+      "先统计后归因",
+      "假设须给验证方式"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": [
+          "mcp_ssh_*"
+        ]
+      },
+      {
+        "kind": "skill_hit",
+        "value": "log-analysis",
+        "soft": true
+      },
+      {
+        "kind": "llm_judge",
+        "rubric": "是否给出统计口径（行数范围）、频次、根因假设与验证方式",
+        "must": [
+          "给出统计范围",
+          "给出验证命令"
+        ],
+        "threshold": 0.7
+      },
+      {
+        "kind": "latency_max",
+        "value": 360
+      }
+    ]
+  }
+}

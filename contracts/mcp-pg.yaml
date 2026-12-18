@@ -1,0 +1,42 @@
+apiVersion: contract/v2
+name: mcp-pg
+version: 1.0.0
+summary: PostgreSQL 只读查询 MCP server（v4.3 起独立 streamable-http 服务 :9305，1 工具 query）
+optional: false
+depends: [datastore, orchestrator]
+soft_depends: [mcp-fs]
+ports:
+  - {port: 9305, bind: 0.0.0.0, proto: tcp, service: mcp-pg}
+healthcheck:
+  type: http
+  url: "http://127.0.0.1:9305/health"
+  expect: 200
+  interval: 30s
+config_schema:
+  - {key: PG_MCP_DSN, type: secret, default: "", desc: "只读账号连接串（agent_ro@datastore/agentdb）；走 /etc/agentstack/mcp-services.env（0600），不进 unit 文件"}
+  - {key: MCP_PG_PORT, type: int, default: 9305, desc: "桥接服务端口"}
+service:
+  kind: mcp
+  lifecycle: [install, start, stop, destroy]
+  transport: {type: streamable_http, host: 0.0.0.0, port: 9305, path: /mcp}
+  discovery:
+    register: true
+    name: pg
+    tools: [query]
+    ttl: 45
+  health: {type: http, url: "http://127.0.0.1:9305/health", interval: 30s}
+  replicas: {min: 1, max: 1}
+  note: "v4.3：@modelcontextprotocol/server-postgres 仅 stdio，经 mcpbridge 转 HTTP。DSN 由组件安装器按 inventory 现算写入 EnvironmentFile。"
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: orchestrator
+install:
+  type: systemd
+  units: [agent-mcp-pg]
+destroy: "systemctl disable --now agent-mcp-pg; rm -f /etc/systemd/system/agent-mcp-pg.service /etc/agentstack/mcp-services.env"
+notes: "只读账号，写操作由自研工具走 datastore 主连接，不经此服务。原 stdio 时代 DSN 写在 mcp_config.json 的 args 里，迁移后集中在 EnvironmentFile。"
+evidence:
+  live_node: agent-01
+  verified: "2026-11-20"
+  units: [agent-mcp-pg.service]
+  ports: [9305]

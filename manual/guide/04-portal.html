@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>门户总览 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/04-portal.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it on" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 用户指南</div>
+<h1>门户总览</h1>
+<p class="lead">Portal（默认 <code>:8200</code>）是系统的统一 Web 入口，按「用户旅程」组织为七大导航。</p>
+<h2 id="一门户导航结构">一、门户导航结构</h2>
+<p>Portal 采用<strong>左侧边栏 + 右侧正文</strong>的布局。一级导航七项，按「部署 → 运维 → 跑测 → 对话 → 观测 → 配置」的用户旅程排列，其中部署与运维、测试中心、系统配置带<strong>二级子菜单</strong>（v3.8 起拆页直达）：</p>
+<div class="tw"><table><thead><tr><th>一级导航</th><th>二级子菜单</th><th>路径</th><th>承载内容</th></tr></thead><tbody><tr><td>总览</td><td>—</td><td><code>/</code></td><td>大屏仪表盘：KPI、节点资源、测试资产与执行汇总、CPU 趋势、服务健康；顶部环境三态徽标</td></tr><tr><td>部署与运维</td><td>部署与运维</td><td><code>/ops</code></td><td>环境状态卡 + 部署向导外跳入口（独立服务 <code>:8300</code>）</td></tr><tr><td>集群伸缩</td><td><code>/cluster-scale</code></td><td>运行期扩容 / 缩容沙箱节点（v3.8 新增，见 <a href="09-ops.html">第 9 章</a>）</td><td></td></tr><tr><td>测试中心</td><td>测试向导</td><td><code>/testcenter</code></td><td>发起跑测（并发 + 用户数）、运行监控、结果报告</td></tr><tr><td>测试集管理</td><td><code>/testsets</code></td><td>题目与套件的增删改查、JSON/CSV 导入导出</td><td></td></tr><tr><td>智能对话</td><td>—</td><td><code>/console</code></td><td>ChatUI 对话界面（编排器反代）+ 知识库检索侧栏</td></tr><tr><td>知识库</td><td>—</td><td><code>/kb</code></td><td>语义检索测试、文档库列表与删除、上传摄取</td></tr><tr><td>观测分析</td><td>—</td><td><code>/obs</code></td><td>页内性能曲线与实时指标 + Langfuse / Grafana / Prometheus / Locust / LiteLLM 聚合入口</td></tr><tr><td>系统配置</td><td>模型接入</td><td><code>/settings</code></td><td>模型接入、Portal 服务运维、主机凭据、推理模式（详见 <a href="10-settings.html">第 10 章</a>）</td></tr><tr><td>技能管理</td><td><code>/skills</code></td><td>技能条目增删改查（独立拆页）</td><td></td></tr><tr><td>用户管理</td><td><code>/users</code></td><td>用户账号与角色管理（独立拆页，admin）</td><td></td></tr></tbody></table></div>
+<div class="note"><strong>侧栏可折叠</strong> 点击侧栏顶部的「收起」可折叠为纯图标列（进入智能对话页会自动折叠），折叠状态记忆在浏览器 localStorage。</div>
+<h2 id="二总览页详解">二、总览页详解</h2>
+<p>总览页是系统的「大屏仪表盘」（v3.8 全面改版）：一屏回答五个问题——系统健康吗？资源够用吗？题库家底如何？跑测战绩如何？各服务都活着吗？全部区块以分区白卡呈现，图表支持鼠标悬停查看明细。</p>
+<h3 id="21-顶部-kpi-行">2.1 顶部 KPI 行</h3>
+<div class="tw"><table><thead><tr><th>KPI</th><th>含义</th><th>健康判据</th></tr></thead><tbody><tr><td>在线服务</td><td>健康检查通过的服务数 / 总数</td><td>应等于总数（如 11/11）</td></tr><tr><td>节点在线</td><td>可达节点数 / 总数</td><td>应等于总数（如 4/4）</td></tr><tr><td>运行容器总数</td><td>全集群 docker 容器数（按 IP 去重）</td><td>多机 / 单机形态下数值不同</td></tr><tr><td>集群平均 CPU</td><td>各节点 CPU 使用率均值</td><td>空闲时通常个位数百分比</td></tr><tr><td>知识库语料</td><td>文档篇数 / 分块总数</td><td>未装知识库时为 0</td></tr></tbody></table></div>
+<h3 id="22-节点资源一行式列表">2.2 节点资源（一行式列表）</h3>
+<p>每个节点一行：名称、角色徽标、IP、CPU / 内存 / 磁盘迷你进度条与容器数，一屏容纳全部节点（超过 8 个节点时出现下拉过滤）。<strong>鼠标悬停任意一行</strong>弹出明细卡：系统 load、磁盘占比与该节点容器完整清单。这是判断「哪个节点忙」最快的入口。</p>
+<h3 id="23-测试资产与执行汇总">2.3 测试资产与执行汇总</h3>
+<p>页面中部左右两列（v3.8 新增）：左列「<strong>测试资产</strong>」展示正式题库题目总数、套件数与题目类型分布<strong>甜甜圈图</strong>（悬停分段显示该类型题量与占比）；右列「<strong>测试执行汇总</strong>」展示历史累计整体通过率大数字，配最近 10 次跑测的绿红堆叠柱图（悬停查看该次跑测的套件与通过明细）。</p>
+<h3 id="24-cpu-使用率趋势">2.4 CPU 使用率趋势</h3>
+<p>最近 <strong>6 小时</strong>的 CPU 趋势（60 秒步长），每节点一条线，鼠标悬停出现十字虚线与各节点具体值 tooltip。用于观察负载形态——注意 Agent 负载常表现为<strong>短时尖峰</strong>而非持续占用，因此趋势图更适合看「有没有异常持续高」，精确定量需结合观测分析页。</p>
+<h3 id="25-服务健康状态">2.5 服务健康状态</h3>
+<p>逐服务健康探活，每张卡显示服务名、所在节点与探活结果（HTTP 200 / TCP OK）。其中「<strong>LLM 推理</strong>」卡动态跟随系统配置的默认模型端点——切换端点后约 15 秒内自动刷新，无需重启。这是发现「某个组件挂了」的第一现场。</p>
+<div class="note"><strong>探活不止看状态码</strong> 系统探活叠加了<strong>身份特征校验</strong>——同一端口可能被别的服务占用且同样返回 200（历史上出现过 Grafana 占 3000 端口、探 Langfuse 却拿到 200 的「假通过」）。因此探活会识别响应头 / 响应体特征来确认是不是目标服务。</div>
+<h2 id="三环境三态徽标">三、环境三态徽标</h2>
+<p>总览页顶部与部署向导共用同一信号源（向导 <code>/api/env</code>），显示当前环境状态：</p>
+<div class="tw"><table><thead><tr><th>状态</th><th>含义</th><th>可做的操作</th></tr></thead><tbody><tr><td>fresh</td><td>裸系统，无部署痕迹</td><td>全新部署向导开放</td></tr><tr><td>deployed</td><td>已部署且台账完整</td><td>正常使用；重装需先重置</td></tr><tr><td>partial</td><td>中间态（已 generate 未 install，或有残留）</td><td>仅放行全量重置</td></tr></tbody></table></div>
+<h2 id="四进入各功能页">四、进入各功能页</h2>
+<ul>
+<li><strong>测试中心</strong>——发起跑测、看实时画布、看历史报告。前往<a href="05-testcenter.html">第 5 章</a> →</li>
+<li><strong>智能对话</strong>——直接与 Agent 对话，支持多轮。前往<a href="06-console.html">第 6 章</a> →</li>
+<li><strong>知识库</strong>——上传语料、语义检索。前往<a href="07-knowledge.html">第 7 章</a> →</li>
+<li><strong>观测分析</strong>——全链路追踪与指标。前往<a href="08-observability.html">第 8 章</a> →</li>
+<li><strong>系统配置</strong>——模型接入、推理模式切换。前往<a href="10-settings.html">第 10 章</a> →</li>
+</ul>
+<hr>
+<p>← <a href="03-deploy.html">部署指南</a> ｜ <a href="05-testcenter.html">测试中心与测试集</a> →</p>
+<div class="pager"><a href="03-deploy.html"><span class="lbl">← 上一篇</span>部署指南</a><a class="nxt" href="05-testcenter.html"><span class="lbl">下一篇 →</span>测试中心与测试集</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

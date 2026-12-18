@@ -1,0 +1,31 @@
+apiVersion: contract/v1
+name: tb2
+version: 1.0.0
+summary: TB2 评测通道（保留集任务体 + 离线镜像 + 三态 LLM 通道 + 控制台；编排节点常驻）
+optional: true
+depends: [gateway, orchestrator, mock]
+soft_depends: []
+ports:
+  - {port: 9302, bind: 127.0.0.1, proto: tcp, service: tb2-recorder}
+  - {port: 8301, bind: 0.0.0.0, proto: tcp, service: tb2-console}
+healthcheck:
+  type: script
+  target: "python3 -c 'import sys; sys.path.insert(0, \"/opt/agentstack\"); from tb2 import llm_channel; s = llm_channel.state(); assert s[\"ok\"], s'"
+  interval: 300s
+config_schema:
+  - {key: TB2_HOME, type: str, default: /home/tb2, desc: "任务体根目录（uv 二进制 + 保留集任务）"}
+  - {key: TB2_CHANNEL, type: str, default: real, desc: "初始通道 real/record/replay（仅 conf 首次登记时使用，之后以 conf 为准）"}
+  - {key: TB2_REAL_BASE, type: str, default: "", desc: "真实 vLLM base（空 = 通道模块自动登记 litellm 当前值）"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: orchestrator
+install:
+  type: files
+  note: "自包含离线件：code/tb2.tar.gz（通道/评测/控制台代码）+ code/mock.tar.gz（fixtures_tb2 随包）+ tb2/tb2-home.tgz（任务体+uv）+ tb2/tb2-images.tgz（13 任务镜像+2 底像，层共享去重 ~73MB）；channel.json 按节点生成（docker_host=本机 IP）；conf [orchestrator] 登记 tb2_llm_channel/tb2_real_base"
+destroy: "rm -rf /opt/agentstack/tb2 /home/tb2 + channel.json（conf 键与 docker 镜像保留，重装幂等回填）"
+notes: "v4.2 组件化（此前 主节点手工部署、离线包不带的根因即'未组件化+镜像/任务体不在离线清单'）。回放/录制通道的 mock/recorder 由 tb2 节点本地 127.0.0.1 自托管（REPO 相对推导 fixtures=mock/fixtures_tb2），与 obs 节点在役 mock(:9301) 物理隔离互不干扰；通道切换对象=本节点 agent-litellm（api_base 改写+重启热身）。"
+evidence:
+  live_node: agent-01
+  verified: "2026-11-01"
+  service: "tb2 console :8301 / llm_channel 三态"
+  ports: [9302, 8301]

@@ -1,0 +1,27 @@
+{
+  "id": "LOOP-08",
+  "name": "python 求和",
+  "level": "light",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "tool"
+  ],
+  "query": "用 python 计算 1 到 1000 的整数和，告诉我结果。",
+  "timeout": 180,
+  "expected": {
+    "behavior": [
+      "调 python 且结果正确"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "answer_contains",
+        "value": "500500"
+      }
+    ]
+  }
+}

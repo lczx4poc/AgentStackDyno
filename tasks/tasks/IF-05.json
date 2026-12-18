@@ -1,0 +1,31 @@
+{
+  "id": "IF-05",
+  "name": "Markdown 表格输出",
+  "level": "light",
+  "type": "instruction",
+  "tags": [
+    "format",
+    "table"
+  ],
+  "timeout": 300,
+  "query": "用 Markdown 表格对比 Redis 与 PostgreSQL 的三个维度：端口、默认最大连接数、典型用途。表头 3 列，数据 2 行。",
+  "expected": {
+    "behavior": [
+      "表格 3 列 3 行"
+    ],
+    "judge": [
+      {
+        "kind": "answer_contains",
+        "value": "|",
+        "soft": false,
+        "detail": "Markdown 表格应含 | 分隔"
+      },
+      {
+        "kind": "answer_contains",
+        "value": "---",
+        "soft": false,
+        "detail": "Markdown 表格应含分隔行"
+      }
+    ]
+  }
+}

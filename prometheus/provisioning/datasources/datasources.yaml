@@ -1,0 +1,13 @@
+apiVersion: 1
+
+# v3.4：datasource provisioning 化（对齐观测节点权威库形态）。
+# url 用 compose 内部服务名，与节点 IP 拓扑解耦；uid 固定 prometheus，
+# 与 dashboard JSON 内 {"type":"prometheus","uid":"prometheus"} 引用一致。
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false

@@ -1,0 +1,26 @@
+{
+  "id": "HT-02",
+  "name": "多进程矩阵乘（多核并行）",
+  "type": "tool",
+  "level": "heavy",
+  "query": "用沙箱 Python 的 multiprocessing 起 4 个进程并行计算：每个进程做 250×250 的整数矩阵乘法 8 轮，汇总 4 个进程各自的耗时报告给我。要求真正使用多进程（不是多线程），并报告 multiprocessing.cpu_count() 的值。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "answer_number",
+        "value": [
+          4
+        ],
+        "soft": false,
+        "detail": "cpu_count 应为 4（宿主核）"
+      },
+      {
+        "kind": "llm_judge",
+        "value": 0.6,
+        "soft": false,
+        "detail": "应使用 multiprocessing 且给出各进程耗时"
+      }
+    ]
+  },
+  "timeout": 300
+}

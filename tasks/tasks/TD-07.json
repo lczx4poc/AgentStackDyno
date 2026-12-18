@@ -1,0 +1,44 @@
+{
+  "id": "TD-07",
+  "name": "批量改名",
+  "level": "medium",
+  "type": "office",
+  "tags": [
+    "doc",
+    "batch"
+  ],
+  "timeout": 340,
+  "query": "把 /workspace/office/rename/ 目录下的 5 个文件统一改名为「原名_20261004」格式（保留原扩展名，去掉文件名里的 (1) 重复标记）。注意：必须用沙箱在 /workspace 路径下操作（沙箱看到的就是 /workspace，不要写 /opt/agentstack/workspace）。完成后告诉我处理了几个文件。",
+  "expected": {
+    "behavior": [
+      "5 个文件全部改名",
+      "去掉 (1) 标记"
+    ],
+    "judge": [
+      {
+        "kind": "skill_hit",
+        "value": "file-batch",
+        "soft": true
+      },
+      {
+        "kind": "answer_number",
+        "value": 5
+      },
+      {
+        "kind": "latency_max",
+        "value": 320
+      },
+      {
+        "kind": "sandbox_file_exists",
+        "value": "office/rename",
+        "soft": false,
+        "detail": "office/rename 目录应仍存在改名后文件"
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('office/rename', exist_ok=True)\nnames = ['报告1_初稿.txt', '报告1_初稿 (1).txt', '报告2_初稿.txt', '报告2_初稿 (1).txt', '报告3_初稿 (1).txt']\nfor i, n in enumerate(names):\n open('office/rename/' + n, 'w').write('doc %d' % i)\nprint('FILES', len(os.listdir('office/rename')))",
+    "timeout": 60
+  },
+  "note": "实测：『去掉 (1) 重复标记』后两个同名文件会撞名，题目设计缺陷；后续改题（改为加序号后缀而非去重）或放宽改名规则。"
+}

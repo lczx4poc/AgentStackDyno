@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Architecture and Component Contracts · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/02-architecture.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it on" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>Architecture and Component Contracts</h1>
+<p class="lead">The system consists of three parts: a four-node separated topology, 13 contract-governed components, and a deployment engine. Understand these three and you understand the skeleton of the whole system.</p>
+<h2 id="1-four-node-separated-topology">1. Four-Node Separated Topology</h2>
+<p>The typical form of the system is a <strong>four-role separated deployment</strong> (on a single machine the four roles may share a host): orchestration, data, sandbox, and observability are split onto different machines by responsibility, without interfering with one another. The same topology is also the baseline for "single-machine all-in-one" — fill all four roles with the same IP and it becomes a single-machine deployment.</p>
+<div class="tw"><table><thead><tr><th>Node</th><th>Role</th><th>Hosts</th><th>Key ports</th></tr></thead><tbody><tr><td><code>agent-01</code></td><td>Orchestration plane (orchestrator)</td><td>Portal, orchestrator, LiteLLM gateway, bge embedding, NFS server</td><td>Portal 8200 · orchestrator 8000 · gateway 4000 · bge 8081</td></tr><tr><td><code>agent-02</code></td><td>Data plane (data)</td><td>PostgreSQL + pgvector, Redis</td><td>PG 5432 · Redis 6379</td></tr><tr><td><code>agent-02b</code></td><td>Sandbox plane (sandbox)</td><td>Sandbox container pool and execution runner</td><td>runner 8100</td></tr><tr><td><code>agent-03</code></td><td>Observability plane (observability)</td><td>Langfuse v4, Prometheus, Grafana, Locust</td><td>Langfuse 3000 · Grafana 3300 · Prom 9090 · Locust 8089</td></tr></tbody></table></div>
+<div class="note"><strong>Environment states</strong> The wizard automatically determines which of three states the environment is in, and the Portal displays a matching badge at the top: <strong>fresh</strong> (bare system, full deployment possible), <strong>deployed</strong> (already deployed, wizard collapsed), <strong>partial</strong> (intermediate state, only a full reset is allowed).</div>
+<h2 id="2-list-of-15-component-contracts">2. List of 15 Component Contracts</h2>
+<p>The system splits all capabilities into <strong>13 components that can be installed and removed independently</strong>, each described by a declarative YAML contract (the contract layer holds 15 YAML files covering these 13 components).</p>
+<div class="tw"><table><thead><tr><th>#</th><th>Component</th><th>Contents</th><th>Current placement</th><th>Multi-instance</th></tr></thead><tbody><tr><td>1</td><td>orchestrator</td><td>Orchestrator (LangGraph + taskrun)</td><td>agent-01</td><td>reserved</td></tr><tr><td>2</td><td>gateway</td><td>LiteLLM routing gateway</td><td>agent-01</td><td>reserved</td></tr><tr><td>3</td><td>portal</td><td>Portal + three SSO + test center + reports</td><td>agent-01</td><td>no (single point)</td></tr><tr><td>4</td><td>sandbox</td><td>Code execution sandbox container pool</td><td>agent-02b</td><td>yes (N instances)</td></tr><tr><td>5</td><td>mcp-fs</td><td>File system MCP</td><td>agent-01</td><td>follows sandbox</td></tr><tr><td>6</td><td>evalscope</td><td>Evaluation baseline environment (reserved, not enabled)</td><td>agent-01</td><td>reserved</td></tr><tr><td>7</td><td>datastore</td><td>Agent-PG + Redis (with pgvector)</td><td>agent-02</td><td>reserved</td></tr><tr><td>8</td><td>tracing</td><td>Langfuse v4 observability stack (six containers)</td><td>agent-03</td><td>reserved</td></tr><tr><td>9</td><td>observability</td><td>Prometheus + Grafana + cAdvisor</td><td>agent-01 + all nodes</td><td>cAdvisor required on all nodes</td></tr><tr><td>10</td><td>cli</td><td>agentstack CLI + taskrun</td><td>agent-01</td><td>follows orchestrator</td></tr><tr><td>11</td><td>sharedstore</td><td>NFS shared storage</td><td>server single point</td><td>clients mount on all nodes</td></tr><tr><td>12</td><td>deploywizard</td><td>Deployment wizard frontend (:8300)</td><td>same host as Portal</td><td>no</td></tr><tr><td>13</td><td>knowledge</td><td>RAG knowledge base (optional)</td><td>same host as gateway</td><td>reserved</td></tr><tr><td>+</td><td>mock (optional, new in v3.6)</td><td>Mock inference service: fixture script replay (SSE, :9301) for loopback tests</td><td>observability node (co-located in all-in-one)</td><td>reserved</td></tr></tbody></table></div>
+<div class="note"><strong>Semantics of optional components</strong> The <code>knowledge</code> and <code>mock</code> contracts are marked <code>optional: true</code> and are not deployed with the 15 components by default. When <code>knowledge</code> is not enabled, retrieval tasks automatically fall back to a lightweight L4 skill form; once enabled they upgrade to real RAG (the model calls <code>kb_search</code> on its own). <code>mock</code> serves loopback tests only (see <a href="05-testcenter.html">Chapter 5</a>), is bound to the observability node, and does not affect normal business traffic.</div>
+<h2 id="3-component-contract-fields">3. Component Contract Fields</h2>
+<p>Each component is described by a declarative YAML file. The contract is the common foundation of the deployment engine and the frontend wizard: the engine installs and removes by contract, and the wizard renders the node × component matrix from the contract and validates it.</p>
+<pre><code>name: sandbox                # unique component name
+version: 1.0.0               # component version
+optional: false              # whether the component is optional (true for knowledge)
+depends: [sharedstore]       # other components this one depends on
+ports: [2222]                # ports in use
+healthcheck: &quot;curl -f http://:2222/health&quot;
+config_schema: { ... }       # configurable items and defaults (rendered as a form by the frontend)
+multi_instance: true         # whether multi-instance scale out is supported
+fusion_tags: [gpu-ok]        # fusion deployment tags (which workloads may share a host)
+default_placement: worker    # default placement role
+destroy: &quot;docker rm -f sandbox-{{ idx }} &amp;&amp; rm -rf /workspace&quot;   # uninstall behavior</code></pre>
+<p>The <code>destroy</code> field in the contract is the basis of environment reset — the uninstall behavior is fixed inside the contract so that a reset is always clean and leaves no residue.</p>
+<h2 id="4-inventory-data-model">4. inventory Data Model</h2>
+<p><code>inventory</code> describes the node × component instance matrix. It is the output of the wizard and the input of the engine. <strong>A single-machine deployment is the special case where all components point at the same node</strong>, so single-machine and arbitrary multi-machine deployments share one entry point.</p>
+<pre><code>nodes:
+  - { name: node-1, ip: 10.0.0.11, role: orchestrator }   # orchestration node (1)
+  - { name: node-2, ip: 10.0.0.12, role: worker }         # worker node (N)
+placements:
+  - { component: orchestrator, node: node-1 }
+  - { component: sandbox,      node: node-2, instance: 1 }
+  - { component: knowledge,    node: node-1, optional: true }   # optional component</code></pre>
+<div class="note"><strong>Two hard rules for all-in-one deployment</strong> ① The <strong>node names of the four roles must differ</strong> (the engine builds a dictionary keyed by node name; duplicate names collapse and roles are lost). ② <strong>None of the four role records may be missing</strong> (the four role bundles do not overlap, totaling 9+1+1+2=13 components; if any role is missing, install reports "required dependency not deployed"). Recommended naming: <code>allinone-orch / allinone-data / allinone-sb / allinone-obs</code>.</div>
+<h2 id="5-deployment-engine-deployctl">5. Deployment Engine deployctl</h2>
+<p>The deployment engine turns an inventory into a running environment according to contracts. Its core design is <strong>install / destroy symmetry</strong>: installation records its state at every step, and uninstall rolls back symmetrically along that record.</p>
+<div class="tw"><table><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody><tr><td><code>deployctl plan</code></td><td>Sort the dependency topology from the inventory and contracts, validate port conflicts and required dependencies</td></tr><tr><td><code>deployctl install</code></td><td>Install component by component; each step runs <code>check → run → verify</code>, idempotent and resumable</td></tr><tr><td><code>deployctl destroy</code></td><td>Uninstall symmetrically following the contract's destroy behavior</td></tr><tr><td><code>deployctl status</code></td><td>Show the installation state of each component</td></tr><tr><td><code>deployctl sync-images</code></td><td>Distribute images and relay them to the local registry</td></tr></tbody></table></div>
+<div class="note"><strong>Idempotency</strong> Every install step of the engine decides whether it has already been applied; a second install must print "already satisfied, skipping" for all steps. The decision must be made by <strong>content or directory</strong>, never by global proxies such as "the database is non-empty" or "the file exists" — a trap this project has hit repeatedly.</div>
+<h2 id="6-shared-storage-network-and-credentials">6. Shared Storage, Network, and Credentials</h2>
+<ul>
+<li><strong>Shared storage</strong>: NFS unifies workspace paths across machines and removes directory drift; the server is a single point and all nodes act as clients (<code>ip == server_ip</code> is skipped to avoid a self-mount loop).</li>
+<li><strong>Image source</strong>: all component images are pulled only from the private registry; public network and other online dependencies between nodes are forbidden.</li>
+<li><strong>Intranet time sync</strong>: chrony provides unified time sync (agent-01 is the server, the rest are clients), with Asia/Shanghai across the cluster.</li>
+<li><strong>Centralized credentials</strong>: component passwords and keys live in <code>/etc/agentstack/agentstack.conf</code> (sections such as <code>[knowledge] [registry] [langfuse] [litellm]</code>).</li>
+<li><strong>Deployment ledger</strong>: <code>/opt/agentstack/deploy_ledger.json</code> records "what was installed and where", and is the basis for deciding whether install succeeded.</li>
+</ul>
+<hr>
+<p>← <a href="01-overview.html">Product Positioning and Capability Map</a> ｜ <a href="03-deploy.html">Deployment Guide</a> →</p>
+<div class="pager"><a href="01-overview.html"><span class="lbl">← Previous</span>Product Positioning and Capability Map</a><a class="nxt" href="03-deploy.html"><span class="lbl">Next →</span>Deployment Guide</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

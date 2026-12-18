@@ -1,0 +1,27 @@
+{
+  "id": "HT-06",
+  "name": "海量键值字典（百万键）",
+  "type": "tool",
+  "level": "heavy",
+  "query": "用沙箱 Python 构建一个包含 1,000,000 个键值对的字典（键为 key_N，值为 N 的平方），然后统计值中能被 7 整除的键的个数，告诉我这个个数与耗时秒数。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "sandbox_python",
+        "code": "print('DIV7', sum(1 for n in range(1, 1000001) if (n*n) % 7 == 0))",
+        "expect": "DIV7 142857",
+        "soft": false,
+        "detail": "值=N^2 能被 7 整除即 N 能被 7 整除，1..1000000 中共 142857 个"
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          142857
+        ],
+        "soft": false,
+        "detail": "回答需含数值 [142857]"
+      }
+    ]
+  },
+  "timeout": 300
+}

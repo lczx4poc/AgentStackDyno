@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>多用户与隔离 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/12-multiuser.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it on" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 用户指南</div>
+<h1>多用户与隔离</h1>
+<p class="lead">v3.7 把系统从「单用户演示态」升级为「多用户隔离态」：每个用户有独立的登录身份、沙箱容器、文件子树与知识库私有域，五层全部按用户分域，且隔离能力自带 8 项秒级验证判据。</p>
+<p>身份注入 <strong>服务端强制</strong> · 沙箱 <strong>每用户专属容器</strong> · 隔离判据 <strong>8 项可自动化</strong></p>
+<h2 id="一能力总览">一、能力总览</h2>
+<p>多用户能力由五层协同构成，任何一层都能独立拦截越权：</p>
+<div class="tw"><table><thead><tr><th>层</th><th>隔离内容</th><th>机制</th></tr></thead><tbody><tr><td><strong>身份层</strong></td><td>谁在用系统</td><td>登录闸 + 服务端身份注入（客户端伪造丢弃）</td></tr><tr><td><strong>会话层</strong></td><td>对话历史</td><td>Redis 键按 <code>mt:sess:{uid}:{sid}</code> 分域</td></tr><tr><td><strong>沙箱层</strong></td><td>代码执行</td><td>每用户专属池容器（物理隔离）+ 加固基线</td></tr><tr><td><strong>文件层</strong></td><td>工作区与产物</td><td>workspace 按 <code>u_{用户}</code> 子树分域，容器只挂载本人子树</td></tr><tr><td><strong>数据层</strong></td><td>知识库 / 数据库</td><td>KB 文档 owner 域；agent_ro 收权敏感表</td></tr></tbody></table></div>
+<h2 id="二用户模型与登录">二、用户模型与登录</h2>
+<h3 id="01-账号体系">01. 账号体系</h3>
+<ul>
+<li><strong>账号存储</strong>：<code>agentdb</code> 库 <code>users</code> 表，口令 PBKDF2-SHA256（20 万轮）哈希，不存明文。</li>
+<li><strong>首启引导</strong>：全新部署首次启动自动创建 <code>admin</code>（管理员）与 <code>taskrun</code>（测试执行身份），admin 初始密码写入服务端 <code>logs/admin_bootstrap.txt</code>（仅 root 可读），登录后请在用户管理中修改。</li>
+<li><strong>会话</strong>：登录成功下发 HttpOnly Cookie，服务端存令牌哈希（进程内缓存 120 秒加速校验）。</li>
+</ul>
+<h3 id="02-登录闸">02. 登录闸</h3>
+<ul>
+<li>浏览器访问任何页面，未登录一律 302 跳转 <code>/login</code>。</li>
+<li>程序接口（API）未登录返回 401。</li>
+<li>白名单仅放行登录页、版本探针、健康检查等无敏感面路径。</li>
+</ul>
+<h3 id="03-用户管理">03. 用户管理</h3>
+<p>设置页（<code>/settings</code>）用户管理卡支持建号、重置密码、删除（仅 admin 可操作）。测试执行器使用的 <code>loadtest_N</code> 账号可由 admin 批量建号/重置。</p>
+<h2 id="三服务端身份注入">三、服务端身份注入</h2>
+<p>这是整个多用户体系的安全基石：<strong>用户身份只来自服务端会话，不信任请求体</strong>。</p>
+<ul>
+<li>浏览器 → Portal：Portal 校验会话后，把当前用户身份<strong>强制改写</strong>进转发到编排器的请求；请求体里自带的 <code>user_id</code> 一律丢弃。</li>
+<li>Portal → 编排器 / 测试执行器 → 编排器：内网通道附带 <code>X-Internal-Token</code> 令牌，缺失或不匹配直接 401。</li>
+<li>效果：以 userb 身份登录后伪造 <code>user_id: admin</code> 提交任务，实际落 <code>userb-*</code> 会话域——伪造无效。</li>
+</ul>
+<h2 id="四沙箱容器池">四、沙箱容器池</h2>
+<ul>
+<li><strong>专属容器</strong>：用户首次执行代码时，沙箱节点按需创建 <code>sandbox-u{用户}</code> 专属容器；容器内 <code>/workspace</code> 只挂载该用户的文件子树。</li>
+<li><strong>加固基线</strong>：容器丢弃全部 Linux 能力（CapDrop ALL）、禁止提权（no-new-privileges）、CPU/内存限额（2 核 / 2G）、进程数上限（pids 256）。</li>
+<li><strong>池管理</strong>：每节点上限 8 个池容器，空闲 15 分钟自动回收（容器无状态，文件都在宿主子树，回收零损失）。</li>
+<li><strong>多沙箱节点</strong>：见第六节，编排器可在多个沙箱节点间轮询分发。</li>
+</ul>
+<h2 id="五隔离矩阵">五、隔离矩阵</h2>
+<p>用户 A 与用户 B 同时使用系统时的隔离效果：</p>
+<div class="tw"><table><thead><tr><th>操作</th><th>A 看到什么</th><th>B 看到什么</th></tr></thead><tbody><tr><td>A 在沙箱写 <code>note.txt</code></td><td>自己的内容</td><td>不可见（容器/子树双重隔离）</td></tr><tr><td>A 生成的任务产物</td><td>产物栏只列自己的</td><td>不可见</td></tr><tr><td>A 上传私有知识文档</td><td>检索命中</td><td>同词检索不命中</td></tr><tr><td>A 的多轮对话历史</td><td>完整连续</td><td>不可见</td></tr><tr><td>查询数据库敏感表（模型端点/SSH 凭据/用户表）</td><td>permission denied</td><td>permission denied</td></tr></tbody></table></div>
+<h2 id="六多沙箱水平扩展v37-d8">六、多沙箱水平扩展（v3.7）</h2>
+<p>沙箱是系统的水平扩展轴。v3.7 起编排器支持<strong>多沙箱节点</strong>：</p>
+<ul>
+<li><strong>配置</strong>：配置文件 <code>sandbox_url</code> 支持逗号分隔多个沙箱节点地址，例如同时登记两个节点。</li>
+<li><strong>选址</strong>：编排器按请求轮询分发到各节点；各节点 bridge 无状态，workspace 经 NFS 共享，跨节点切换对任务与用户完全透明。</li>
+<li><strong>接入新节点</strong>：v3.8 起「部署与运维 → 集群伸缩」页（<code>/cluster-scale</code>）把扩缩容做成一键流水线——扩容八步幂等（物料 / NFS / 镜像 / 组件 / 观测自动接入 / 注册 / 验收），缩容四重护栏；完成后自动重启 Portal 刷新节点展示。已在多节点环境实证：沙箱节点缩容 → 重部署 → 扩容全链闭环（见 <a href="09-ops.html">第 9 章</a>）。</li>
+<li><strong>多用户跑测联动</strong>：测试中心「用户数」选择器以 loadtest_1..N 账号走完整登录链路执行，报告附「多用户执行视图」、观测分析页有沙箱容器→用户实时卡（见 <a href="05-testcenter.html">第 5 章</a>）。</li>
+<li><strong>容量意义</strong>：沙箱代码执行与编排器/推理解耦，沙箱节点可独立加机器扩容，直接摊薄多用户并发时的执行排队。</li>
+</ul>
+<h2 id="七隔离验证crossuser_check">七、隔离验证（crossuser_check）</h2>
+<p>隔离能力不是口头承诺——系统自带 8 项确定性判据，秒级跑完，退出码可接入 CI：</p>
+<div class="tw"><table><thead><tr><th>#</th><th>判据</th><th>证明什么</th></tr></thead><tbody><tr><td>C1</td><td>沙箱互不串写</td><td>双用户写同名文件，读回各归各位</td></tr><tr><td>C2</td><td>宿主子树互斥</td><td>文件真实落在各自宿主子树</td></tr><tr><td>C3</td><td>容器内互不可见</td><td><strong>物理隔离直证</strong>（容器内 ls 只见自己文件）</td></tr><tr><td>C4</td><td>产物域过滤</td><td>产物 API 按登录用户过滤</td></tr><tr><td>C5</td><td>KB 私有域</td><td>owner 命中 / 他人不命中</td></tr><tr><td>C6</td><td>会话域分域</td><td>Redis 会话键不串</td></tr><tr><td>C7</td><td>敏感表收权</td><td>数据库层 permission denied</td></tr><tr><td>C8</td><td>并发竞态</td><td>8 用户并发写同名文件 8/8 正确</td></tr></tbody></table></div>
+<p>执行方式：在部署机运行 <code>tasks/crossuser_check.py</code>（支持 <code>--users N</code> 调节并发用户数；多沙箱环境用环境变量指定沙箱地址）。</p>
+<h2 id="八安全边界声明">八、安全边界声明</h2>
+<p>对标 Muse（公网多租户智能体的 VM 隔离方案）分层，明确本系统的隔离强度边界：</p>
+<div class="note"><strong>说明</strong> <strong>隔离模型定位</strong>：本系统采用「每用户专属容器 + 加固基线 + 数据面分域」的三层模型；  Muse 采用「每用户专属 VM（虚拟机）+ VM 内囚笼 + 网络出口审批」模型。两者面向的威胁场景不同：  Muse 面向公网上互不信任的多租户；本系统面向<strong>内网可信部署</strong>（企业内测试/演示/POC）。</div>
+<h3 id="01-本系统做到的">01. 本系统做到的</h3>
+<ul>
+<li><strong>用户间物理隔离</strong>：不同用户的代码在不同容器执行，文件系统互不可见（C3 直证）。</li>
+<li><strong>攻击面收敛</strong>：容器丢弃全部 Linux 能力、禁止提权、CPU/内存/进程数三重限额——容器内进程无法提权、无法耗尽宿主资源。</li>
+<li><strong>数据面分域</strong>：文件、产物、知识库、会话、数据库五层按用户分域，且不依赖应用层自觉（数据库层直接收权）。</li>
+<li><strong>身份不可伪造</strong>：身份注入在服务端完成，内网通道令牌校验。</li>
+</ul>
+<h3 id="02-本系统不宣称的">02. 本系统不宣称的</h3>
+<ul>
+<li><strong>内核级逃逸防护</strong>：容器与宿主共享 Linux 内核，若执行恶意内核漏洞利用代码，容器隔离强度弱于 VM。这是容器隔离的本质边界，不以加固基线弥补。</li>
+<li><strong>网络出口管控</strong>：容器内可访问部署内网（沙箱网络与业务网络同段）。Muse 式出口白名单审批未实现。</li>
+<li><strong>恶意租户对抗</strong>：本系统的用户是「受信组织成员」假设下的多用户隔离，不是「互不信任租户」的对抗场景。</li>
+</ul>
+<h3 id="03-升级路线">03. 升级路线</h3>
+<p>沙箱执行层已抽象为统一接口（bridge）：容器、microVM（Firecracker 等）、虚拟机都是可选后端。若部署场景升级为公网多租户，可在不改编排器/工具链的前提下把执行后端切换为 microVM/VM，获得与 Muse 同级的隔离强度；网络出口审批作为独立组件叠加。</p>
+<div class="note"><strong>注意</strong> <strong>一句话边界</strong>：内网 POC / 测试场景下，本系统的多用户隔离达到「用户间互不可见 + 资源受限 + 数据面封堵」；  若要把系统暴露给互不信任的外部用户，必须先升级执行层（microVM/VM 后端）并补网络出口管控。</div>
+<hr>
+<p>← <a href="11-faq.html">常见问题</a> ｜ <a href="13-scale.html">集群伸缩</a> →</p>
+<div class="pager"><a href="11-faq.html"><span class="lbl">← 上一篇</span>常见问题</a><a class="nxt" href="13-scale.html"><span class="lbl">下一篇 →</span>集群伸缩</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

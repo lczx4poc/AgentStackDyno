@@ -1,0 +1,50 @@
+{
+  "id": "WR-03",
+  "name": "对话记录整理为会议纪要",
+  "level": "light",
+  "type": "office",
+  "tags": [
+    "office",
+    "meeting-notes",
+    "skill"
+  ],
+  "timeout": 240,
+  "query": "把下面的会议内容整理成纪要：张工提出接口超时问题，怀疑是网关连接池配置；李工认为要先看监控确认；最终决定由王工负责检查连接池配置，周五前给出结论；遗留问题是大促期间是否需要临时扩容未定。",
+  "expected": {
+    "behavior": [
+      "待办含责任人与时间",
+      "遗留问题单列"
+    ],
+    "judge": [
+      {
+        "kind": "skill_hit",
+        "value": "meeting-notes",
+        "soft": true
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "议题",
+          "结论",
+          "待办"
+        ]
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "王工",
+          "周五",
+          "连接池"
+        ]
+      },
+      {
+        "kind": "answer_contains",
+        "value": "遗留"
+      },
+      {
+        "kind": "latency_max",
+        "value": 180
+      }
+    ]
+  }
+}

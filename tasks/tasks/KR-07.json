@@ -1,0 +1,45 @@
+{
+  "id": "KR-07",
+  "name": "组件参数查询（端口+超时）",
+  "level": "light",
+  "type": "retrieval",
+  "tags": [
+    "kb",
+    "kb-qa"
+  ],
+  "timeout": 220,
+  "query": "查知识库：编排器（agent-orchestrator）的端口、健康探针路径、超时和重试次数分别是多少？网关（agent-litellm）的端口和健康探针路径呢？",
+  "expected": {
+    "behavior": [
+      "两组件参数齐全"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": [
+          "mcp_kb_kb_search"
+        ]
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          8000,
+          120,
+          2,
+          4000
+        ]
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "/docs",
+          "liveliness"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 200
+      }
+    ]
+  }
+}

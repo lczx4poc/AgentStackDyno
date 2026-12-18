@@ -1,0 +1,31 @@
+{
+  "id": "LOOP-07",
+  "name": "读文件答要点",
+  "level": "light",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "tool"
+  ],
+  "query": "读取 /workspace/loop/note.txt，告诉我里面写了哪三件事。",
+  "timeout": 180,
+  "expected": {
+    "behavior": [
+      "三件事齐全"
+    ],
+    "judge": [
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "发货",
+          "对账",
+          "巡检"
+        ]
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('/workspace/loop', exist_ok=True)\nopen('/workspace/loop/note.txt', 'w', encoding='utf-8').write(\n    '1. 每周五 17 点前提交发货清单。\\n2. 每月最后一个工作日完成对账。\\n3. 每季度做一次机房巡检。\\n')\nprint('OK')\n",
+    "timeout": 60
+  }
+}

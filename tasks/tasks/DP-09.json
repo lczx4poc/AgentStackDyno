@@ -1,0 +1,41 @@
+{
+  "id": "DP-09",
+  "name": "客单价计算",
+  "level": "heavy",
+  "type": "office",
+  "tags": [
+    "data",
+    "csv"
+  ],
+  "timeout": 400,
+  "query": "用 /workspace/office/csv/sales_2026Q1.csv 计算各部门的客单价（该部门总金额 / 该部门订单数），给出最高客单价部门、其客单价（保留两位小数）与订单数。",
+  "expected": {
+    "behavior": [
+      "口径明确",
+      "三要素齐全"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "llm_judge",
+        "threshold": 0.6,
+        "rubric": "是否说明了客单价计算口径（总金额/订单数），并给出部门、客单价与订单数三要素",
+        "must": [
+          "给出计算口径",
+          "给出部门与订单数"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 360
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('office/csv', exist_ok=True)\nopen('office/csv/orders.csv','w').write('dept,orders,amount\\n市场部,320,891000.00\\n人力资源部,150,456000.00\\n财务部,90,278000.00\\n研发部,210,640000.00\\n行政部,110,339000.00\\n')\nprint('ready')",
+    "timeout": 60
+  }
+}

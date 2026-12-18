@@ -1,0 +1,28 @@
+{
+  "id": "HT-04",
+  "name": "浮点密集计算（数值吞吐）",
+  "type": "tool",
+  "level": "medium",
+  "query": "用沙箱 Python 单进程连续计算 2,000,000 次平方根+正弦+对数的混合浮点运算（math 库），把结果累加，告诉我累加和保留 6 位小数的值与耗时秒数。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "answer_number",
+        "value": [
+          0
+        ],
+        "soft": true,
+        "detail": "累加和数值（精确值由执行决定，仅校验已报数）"
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          2000000
+        ],
+        "soft": false,
+        "detail": "运算次数应为 2000000"
+      }
+    ]
+  },
+  "timeout": 240
+}

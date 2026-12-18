@@ -1,0 +1,54 @@
+{
+  "id": "WR-01",
+  "name": "工单记录整理成周报",
+  "level": "light",
+  "type": "office",
+  "tags": [
+    "office",
+    "weekly-report",
+    "skill"
+  ],
+  "timeout": 240,
+  "query": "我本周做了这些事：①网关 node20 升级完成并重启；②处理 12 张工单，其中 P1 两张；③知识库检索速度优化，检索耗时从 3.2s 降到 1.1s；④下周要做沙箱镜像瘦身。请整理成一份周报。",
+  "expected": {
+    "behavior": [
+      "周报三段结构齐全",
+      "进展带量化结果",
+      "不编造未给出的内容"
+    ],
+    "judge": [
+      {
+        "kind": "skill_hit",
+        "value": "weekly-report",
+        "soft": true
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "进展",
+          "风险",
+          "下周"
+        ]
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          12,
+          3.2,
+          1.1
+        ]
+      },
+      {
+        "kind": "answer_not_contains",
+        "value": [
+          "赋能",
+          "抓手"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 180
+      }
+    ]
+  }
+}

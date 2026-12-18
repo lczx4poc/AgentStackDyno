@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Configuration Reference · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/22-configuration.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it on" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / Developer reference</div>
+<h1>Configuration Reference</h1>
+<p class="lead"><strong>Every angle-bracket value in the template is a placeholder</strong> <code>&lt;ADMIN_PASSWORD&gt;</code>, <code>&lt;PG_PASSWORD&gt;</code>,</p>
+<p>The central configuration file is <code>/etc/agentstack/agentstack.conf</code> (template: <code>deploy/conf/agentstack.conf.example</code>). Component deployment parameters are changed only here; the tooling side requires no edits. The file is INI format, has 16 sections, and should have mode <code>0600</code>.</p>
+<div class="note"><code>&lt;INTERNAL_TOKEN&gt;</code> and the like are generated at random on site by the provisioning script and printed to the terminal. Do <strong>not</strong> carry template values into production.</div>
+<h2 id="1-nodes-and-connections">1. Nodes and Connections</h2>
+<h3 id="ssh">[ssh]</h3>
+<p>Credentials for cross-node operations inside the cluster.</p>
+<div class="tw"><table><thead><tr><th>Key</th><th>Description</th></tr></thead><tbody><tr><td><code>user</code></td><td>SSH account, default <code>root</code></td></tr><tr><td><code>pass</code></td><td>SSH password; for multi-node deployments, prefer key-based trust and leave this empty</td></tr><tr><td><code>port</code></td><td>SSH port, default <code>22</code></td></tr></tbody></table></div>
+<h3 id="nodeorch--nodedata--nodesandbox--nodeobs">[node.orch] / [node.data] / [node.sandbox] / [node.obs]</h3>
+<p>Node definitions for the four role types. In a single-node deployment all four sections set <code>ip</code> to <code>127.0.0.1</code>; in a multi-node deployment each points at its real address. <strong>Node names must be distinct across the four roles</strong> — the engine builds a dictionary keyed by node name, so identical names collapse entries and roles are lost.</p>
+<div class="tw"><table><thead><tr><th>Key</th><th>Description</th></tr></thead><tbody><tr><td><code>ip</code></td><td>Node address</td></tr><tr><td><code>role</code></td><td>Role description (comment only, not used by logic)</td></tr><tr><td><code>systemd</code></td><td>Units managed by systemd on this node</td></tr><tr><td><code>containers</code></td><td>Containers expected on this node, used for health inventory</td></tr><tr><td><code>procs</code></td><td>Process signatures not managed by systemd (of the form <code>name\|match-string\|start-command</code>)</td></tr><tr><td><code>health</code></td><td>Health probe expression, of the form <code>name:http://...</code> or <code>name:exec:container command</code></td></tr></tbody></table></div>
+<p><code>health</code> is the source of criteria for deployment acceptance and the portal health cards. When a component is added, add a matching entry, otherwise the health inventory misses it.</p>
+<h2 id="2-accounts-and-secrets">2. Accounts and Secrets</h2>
+<h3 id="langfuse">[langfuse]</h3>
+<div class="tw"><table><thead><tr><th>Key</th><th>Description</th></tr></thead><tbody><tr><td><code>origin</code></td><td>Langfuse URL</td></tr><tr><td><code>sso_email</code></td><td>Initial administrator account</td></tr><tr><td><code>sso_password</code></td><td>Administrator password, placeholder must be replaced</td></tr></tbody></table></div>
+<h3 id="litellm">[litellm]</h3>
+<div class="tw"><table><thead><tr><th>Key</th><th>Description</th></tr></thead><tbody><tr><td><code>ui_username</code></td><td>Gateway admin console account</td></tr><tr><td><code>ui_password</code></td><td>Admin console password, placeholder must be replaced</td></tr></tbody></table></div>
+<h3 id="registry">[registry]</h3>
+<p>Private image registry credentials. No plaintext password may appear in the repository or in unit files; it is read from this file at runtime.</p>
+<div class="tw"><table><thead><tr><th>Key</th><th>Description</th></tr></thead><tbody><tr><td><code>REGISTRY_USER</code></td><td>Image registry account</td></tr><tr><td><code>REGISTRY_PASSWORD</code></td><td>Image registry password</td></tr></tbody></table></div>
+<h3 id="secret-entries-in-orchestrator">Secret Entries in [orchestrator]</h3>
+<div class="tw"><table><thead><tr><th>Key</th><th>Description</th></tr></thead><tbody><tr><td><code>openai_api_key</code></td><td>Gateway call key (orchestrator side)</td></tr><tr><td><code>internal_token</code></td><td>Internal token for <code>/task</code> and <code>/task/stream</code>; if missing, 401</td></tr><tr><td><code>langfuse_public_key</code> / <code>langfuse_secret_key</code></td><td>Observability reporting credentials</td></tr></tbody></table></div>
+<h2 id="3-models-and-inference">3. Models and Inference</h2>
+<h3 id="orchestrator">[orchestrator]</h3>
+<div class="tw"><table><thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>openai_api_base</code></td><td><code>http://localhost:4000/v1</code></td><td>Points at the LiteLLM gateway; do <strong>not</strong> connect to a model backend directly</td></tr><tr><td><code>model_name</code></td><td><code>agent-main</code></td><td>Gateway alias. Switching the backend model changes only the gateway mapping; this stays as is</td></tr><tr><td><code>pg_dsn</code></td><td><code>postgresql://agent:***@127.0.0.1:5432/agentdb</code></td><td>Business database</td></tr><tr><td><code>skill_pg_dsn</code></td><td>Same as above (<code>host=...</code> form)</td><td>Skill database; same database as <code>pg_dsn</code>, different notation</td></tr><tr><td><code>redis_url</code></td><td><code>redis://127.0.0.1:6379/0</code></td><td>Session cache</td></tr><tr><td><code>sandbox_url</code></td><td><code>http://127.0.0.1:8100/run</code></td><td>Sandbox execution entry point</td></tr><tr><td><code>langfuse_host</code></td><td><code>http://127.0.0.1:3000</code></td><td>Observability service</td></tr><tr><td><code>inference_mode</code></td><td><code>real</code></td><td><code>real</code> for real inference / <code>mock</code> for replay; switch through the portal (it runs a preceding health check)</td></tr><tr><td><code>inference_mock_base</code></td><td><code>http://127.0.0.1:9301/v1</code></td><td>Mock service address</td></tr></tbody></table></div>
+<div class="note"><strong>The fixed alias is a design constraint</strong> <code>model_name</code> is always <code>agent-main</code>. Switching the backend model (local vLLM, llama-server, a commercial API) therefore requires only a gateway mapping change, with no edits to orchestrator code or prompts. The historical failure mode of "three endpoints out of sync" was fixed at the root by the alias mechanism.</div>
+<h2 id="4-knowledge-base-knowledge">4. Knowledge Base [knowledge]</h2>
+<div class="tw"><table><thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>min_score</code></td><td><code>0.35</code></td><td>Retrieval hit threshold (cosine similarity)</td></tr><tr><td><code>kb_pg_dsn</code></td><td><code>postgresql://agent:***@127.0.0.1:5432/kbdb</code></td><td>Vector store connection</td></tr><tr><td><code>embed_url</code></td><td><code>http://127.0.0.1:8081</code></td><td>Embedding service (llama-server hosting bge)</td></tr><tr><td><code>doc_formats</code></td><td><code>md,txt,pdf,docx,pptx</code></td><td>Formats accepted for ingestion</td></tr><tr><td><code>chunk_size</code></td><td><code>500</code></td><td>Target chunk length (characters)</td></tr><tr><td><code>chunk_overlap</code></td><td><code>64</code></td><td>Overlap between chunks</td></tr><tr><td><code>topk</code></td><td><code>5</code></td><td>Default number of results returned</td></tr></tbody></table></div>
+<h2 id="5-sandbox-sandbox_pool">5. Sandbox [sandbox_pool]</h2>
+<div class="tw"><table><thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>max_containers</code></td><td><code>8</code></td><td>Container pool ceiling, related to the number of concurrent users</td></tr><tr><td><code>idle_recycle_sec</code></td><td><code>900</code></td><td>Idle recycle time</td></tr><tr><td><code>cpu_cores</code></td><td><code>2</code></td><td>CPU quota per container</td></tr><tr><td><code>mem_gb</code></td><td><code>2</code></td><td>Memory quota per container</td></tr><tr><td><code>pids_limit</code></td><td><code>256</code></td><td>Process count limit per container</td></tr></tbody></table></div>
+<p>Heavy task tests (<code>heavy_tasks</code>) need an adequate CPU quota, otherwise the latency ceilings in the criteria are brushed against.</p>
+<h2 id="6-egress-control-egress">6. Egress Control [egress]</h2>
+<p>Network egress policy for the sandbox.</p>
+<div class="tw"><table><thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>mode</code></td><td><code>open</code></td><td><code>open</code> allows egress without a proxy; <code>proxy</code> gives the sandbox network no default route, so only the egress proxy reaches the public network</td></tr><tr><td><code>allow_file</code></td><td><code>/etc/agentstack/egress-allow.txt</code></td><td>Domain allowlist, one suffix per line, subdomain matching supported</td></tr><tr><td><code>proxy_port</code></td><td><code>3128</code></td><td>Port the egress proxy listens on</td></tr></tbody></table></div>
+<div class="note"><strong>Upgrades and fresh installs have different defaults</strong> An existing environment upgraded in place defaults to <code>open</code> (preserving the status quo and not silently breaking network-dependent tasks); a fresh installation is written as <code>proxy</code> by <code>prepare_components.sh</code>. The switch is an explicit action and never happens automatically.</div>
+<h2 id="7-audit-and-security">7. Audit and Security</h2>
+<h3 id="audit">[audit]</h3>
+<div class="tw"><table><thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>spool_dir</code></td><td><code>/var/log/agentstack/audit</code></td><td>Directory where audit logs are written</td></tr><tr><td><code>retain_days</code></td><td><code>14</code></td><td>Retention in days</td></tr><tr><td><code>fsync</code></td><td><code>1</code></td><td>Whether every record is synced on write</td></tr></tbody></table></div>
+<h3 id="security">[security]</h3>
+<div class="tw"><table><thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>ssh_policy</code></td><td><code>enforce</code></td><td>Policy mode of the SSH operations MCP</td></tr><tr><td><code>ssh_rule_packs</code></td><td><code>base,critical_paths,db</code></td><td>Enabled rule packs</td></tr><tr><td><code>ssh_allow_hosts</code></td><td>empty</td><td>Allowlist of operations target hosts; empty means unrestricted</td></tr></tbody></table></div>
+<p>With <code>ssh_policy=enforce</code>, dangerous commands (deleting critical paths, operating on the database directly, and so on) are blocked and require explicit confirmation. See <a href="25-security.html">Security Model</a>.</p>
+<h2 id="8-version-migration-migrate">8. Version Migration [migrate]</h2>
+<div class="tw"><table><thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>dir</code></td><td><code>/opt/agentstack/migrations</code></td><td>Schema version migration directory, shipped in the deployment payload under <code>release/migrations</code></td></tr></tbody></table></div>
+<h2 id="9-observability-port-tracing">9. Observability Port [tracing]</h2>
+<div class="tw"><table><thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>LF_PORT</code></td><td><code>3000</code></td><td>Langfuse front-end port, used by the portal to build observability links</td></tr></tbody></table></div>
+<h2 id="10-changing-configuration-correctly">10. Changing Configuration Correctly</h2>
+<ol>
+<li><strong>Change the template, not only the live file</strong>: a change intended to persist should also be made in <code>deploy/conf/agentstack.conf.example</code>, otherwise the next provisioning run overwrites it.</li>
+<li><strong>Restart the affected service afterwards</strong>: <code>systemctl restart agent-orchestrator</code> (orchestrator), <code>agent-portal</code> (portal), <code>agent-litellm</code> (gateway). Endpoint cards refresh about 15 seconds after the portal restarts.</li>
+<li><strong>Change secrets through the provisioning script</strong>: editing <code>internal_token</code> by hand leaves the portal and the orchestrator inconsistent, and every page returns 401. Re-provision, or update both places.</li>
+<li><strong>Self-check after the change</strong>: run <code>python3 -m engine.registry list</code> to confirm registrations agree, and check the portal "service health" view for all-green probes.</li>
+</ol>
+<hr>
+<p>← <a href="21-cli.html">CLI Reference</a> ｜ <a href="23-test-dsl.html">Test Task and Criteria DSL</a> →</p>
+<div class="pager"><a href="21-cli.html"><span class="lbl">← Previous</span>CLI Reference</a><a class="nxt" href="23-test-dsl.html"><span class="lbl">Next →</span>Test Task and Criteria DSL</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

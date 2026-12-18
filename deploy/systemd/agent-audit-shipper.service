@@ -1,0 +1,19 @@
+[Unit]
+Description=AgentStack audit shipper（spool → PG ops_audit）
+Documentation=file:/opt/agentstack/docs/index.html
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/agentstack
+# v4.1：只做"读本地 spool → 批量 INSERT"。
+# 库没起来、迁移没跑、密码没配，本轮就失败；位点不前移，下一个 timer 周期
+# 自动重试，数据仍在本地 spool 里。oneshot 单元不用 Restart=（那是给 daemon 的）。
+# --quiet：正常情况不写 journal；失败仍走 stderr。
+ExecStart=/usr/bin/python3 -m auditlib.shipper ship --quiet --prune
+TimeoutStartSec=180
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

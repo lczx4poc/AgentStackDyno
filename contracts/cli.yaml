@@ -1,0 +1,27 @@
+apiVersion: contract/v1
+name: cli
+version: 1.0.0
+summary: agentstack CLI + taskrun 一键提交（/opt/agentstack/bin，无守护进程）
+optional: false
+depends: [orchestrator]
+soft_depends: []
+ports: []
+healthcheck:
+  type: exec
+  target: "agentstack status（四节点全绿）"
+  interval: on-demand
+config_schema:
+  - {key: AGENTSTACK_CONF, type: string, default: /etc/agentstack/agentstack.conf, desc: "集中配置（组件凭据在各段）"}
+  - {key: TASKRUN_HOME, type: string, default: /opt/agentstack/bin, desc: "可执行目录"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: orchestrator
+install:
+  type: files
+  path: "/opt/agentstack/bin/agentstack + taskrun；/etc/agentstack/agentstack.conf"
+destroy: "rm -rf /opt/agentstack/bin; rm -rf /etc/agentstack"
+notes: "Langfuse key 对在 orchestrator/.env（非 agentstack.conf）——凭据集中管理是 v3.3 前端版本随工消化项，契约已预留 config_schema.secret 类型。"
+evidence:
+  live_node: agent-01
+  verified: "2026-09-26"
+  ports: []

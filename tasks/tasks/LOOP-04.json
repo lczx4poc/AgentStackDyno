@@ -1,0 +1,27 @@
+{
+  "id": "LOOP-04",
+  "name": "禁用词约束",
+  "level": "light",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "constraint"
+  ],
+  "query": "列出三个常见的关系型数据库产品，并各用一句话说明特点。",
+  "timeout": 120,
+  "expected": {
+    "behavior": [
+      "列 3 个且不含 MySQL"
+    ],
+    "judge": [
+      {
+        "kind": "answer_regex",
+        "value": "PostgreSQL|SQL Server|Oracle|SQLite|达梦|OceanBase|openGauss"
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  }
+}

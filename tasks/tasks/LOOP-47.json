@@ -1,0 +1,27 @@
+{
+  "id": "LOOP-47",
+  "name": "KB_A100vsH100_r7（3）",
+  "level": "light",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "kb"
+  ],
+  "query": "根据知识库，A100 和 H100 两款 GPU 的定位有什么不同？",
+  "timeout": 240,
+  "expected": {
+    "behavior": [
+      "检索 KB 并作答"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "mcp_kb_kb_search"
+      },
+      {
+        "kind": "answer_contains",
+        "value": "A100"
+      }
+    ]
+  }
+}

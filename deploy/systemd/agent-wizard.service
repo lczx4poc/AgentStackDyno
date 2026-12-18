@@ -1,0 +1,12 @@
+[Unit]
+Description=AgentStackDyno 部署向导 (:8300)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/agentstack
+ExecStart=/usr/bin/python3 /opt/agentstack/wizard.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

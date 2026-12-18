@@ -1,0 +1,32 @@
+{
+  "id": "HT-11",
+  "name": "目录树混合 IO",
+  "type": "tool",
+  "level": "medium",
+  "query": "用沙箱 Python 创建 100 个目录（/workspace/heavy/tree/d001..d100），每个目录写 10 个 csv 文件（每个 20 行模拟数据），统计总文件数与总行数告诉我。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "sandbox_python",
+        "code": "import os\nt = sum(len(fs) for _, _, fs in os.walk('/workspace/heavy/tree'))\nprint('FILES', t)",
+        "expect": "FILES 1000",
+        "soft": false,
+        "detail": "文件总数应为 1000"
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          1000,
+          20000
+        ],
+        "soft": false,
+        "detail": "回答需含数值 [1000, 20000]"
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nimport shutil\nshutil.rmtree('/workspace/heavy/tree', ignore_errors=True)\nos.makedirs('/workspace/heavy', exist_ok=True)\nprint('cleaned')",
+    "timeout": 180
+  },
+  "timeout": 420
+}

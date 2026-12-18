@@ -1,0 +1,22 @@
+[Unit]
+Description=AgentStackDyno pg MCP server (streamable-http :9305)
+Documentation=contracts/mcp-pg.yaml
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Environment=ASD_ROOT=/opt/agentstack
+# DSN 只读账号走独立 EnvironmentFile（0600），不写进 unit 文件
+EnvironmentFile=-/etc/agentstack/mcp-services.env
+ExecStartPre=/usr/bin/test -x /opt/node20/bin/node
+ExecStart=/opt/agentstack/orchestrator/venv/bin/python /opt/agentstack/mcpbridge/mcp_http_bridge.py \
+    --name pg --port 9305 --node %H --advertise 127.0.0.1 --ttl 45 \
+    -- /opt/node20/bin/mcp-server-postgres ${PG_MCP_DSN}
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

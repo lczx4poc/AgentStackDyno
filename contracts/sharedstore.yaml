@@ -1,0 +1,30 @@
+apiVersion: contract/v1
+name: sharedstore
+version: 1.0.0
+summary: NFS 共享存储（server 单点 + 全节点挂载，统一 workspace 路径）
+optional: true
+default_from: v3.1
+depends: []
+soft_depends: []
+ports:
+  - {port: 2049, bind: 0.0.0.0, proto: tcp, service: nfs}
+healthcheck:
+  type: exec
+  target: "showmount -e 127.0.0.1; 挂载点读写探针"
+  interval: 60s
+config_schema:
+  - {key: EXPORT_DIR, type: string, default: /srv/agentstack-share, desc: "导出目录"}
+  - {key: MOUNT_POINT, type: string, default: /opt/agentstack/workspace, desc: "全节点统一挂载点（收敛 fs MCP 与沙箱漂移）"}
+  - {key: ALLOWED_NET, type: string, default: 192.0.2.200/24, desc: "允许网段"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: orchestrator
+install:
+  type: system
+  note: "server 建议落编排节点（待确认事项 5）；客户端全节点挂载；后续版本经 storage 抽象扩展对象存储后端"
+destroy: "全节点 umount; server 端 rm 导出目录（数据处置显式声明）"
+notes: "现状未部署（optional=true 的历史原因）：v2.x 多机 workspace 在编排节点与沙箱节点两处漂移。v3.1 起转为默认组件，是 sandbox/mcp-fs 的 planned_depends 兑现点。"
+evidence:
+  live_node: null
+  verified: "2026-09-26"
+  status: 未部署（v3.1 落地）

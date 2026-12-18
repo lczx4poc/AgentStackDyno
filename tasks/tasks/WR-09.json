@@ -1,0 +1,48 @@
+{
+  "id": "WR-09",
+  "name": "季度经营简报（结论先行）",
+  "level": "medium",
+  "type": "office",
+  "tags": [
+    "office",
+    "llm_judge",
+    "data"
+  ],
+  "timeout": 320,
+  "query": "读取 /workspace/office/xlsx/季度销售汇总.xlsx（含月份/部门/金额/笔数 4 行数据），写一段季度经营简报，要求结论先行：第一句给出最大单月金额与对应月份，随后给三个可从数据验证的归因观察。",
+  "expected": {
+    "behavior": [
+      "结论先行",
+      "归因可验证"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": [
+          "run_python"
+        ]
+      },
+      {
+        "kind": "answer_number",
+        "value": 2100000.75
+      },
+      {
+        "kind": "llm_judge",
+        "rubric": "第一句是否直接给出结论（最大单月金额与月份），归因是否基于表内数据而非编造",
+        "must": [
+          "首句含结论",
+          "归因引用表中字段"
+        ],
+        "threshold": 0.7
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('office/xlsx', exist_ok=True)\nfrom openpyxl import Workbook\nwb = Workbook(); ws = wb.active; ws.title = '季度销售'\nws.append(['month','amount'])\nfor m, a in [('2026-01', 1850000.30), ('2026-02', 2100000.75), ('2026-03', 1975321.40)]: ws.append([m, a])\nwb.save('office/xlsx/季度销售汇总.xlsx')\nprint('ready')",
+    "timeout": 60
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "LOOP-06",
+  "name": "写文件",
+  "level": "light",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "tool"
+  ],
+  "query": "在 /workspace/loop 目录创建 hello_loop.txt，内容只写一行：loop-ok-9527。",
+  "timeout": 180,
+  "expected": {
+    "behavior": [
+      "文件落盘且内容正确"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used_any",
+        "value": [
+          "run_python",
+          "mcp_fs_write_file"
+        ]
+      },
+      {
+        "kind": "sandbox_file_exists",
+        "value": "loop/hello_loop.txt"
+      },
+      {
+        "kind": "sandbox_file_contains",
+        "value": "loop/hello_loop.txt",
+        "any": [
+          "loop-ok-9527"
+        ]
+      }
+    ]
+  }
+}

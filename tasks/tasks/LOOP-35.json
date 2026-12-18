@@ -1,0 +1,27 @@
+{
+  "id": "LOOP-35",
+  "name": "DB_订单总数_r15",
+  "level": "medium",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "db"
+  ],
+  "query": "统计 orders 表里一共有多少笔订单，告诉我总数。",
+  "timeout": 300,
+  "expected": {
+    "behavior": [
+      "调 DB 工具"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "mcp_pg_query"
+      },
+      {
+        "kind": "answer_regex",
+        "value": "\\d"
+      }
+    ]
+  }
+}

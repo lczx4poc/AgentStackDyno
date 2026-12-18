@@ -1,0 +1,26 @@
+{
+  "id": "HT-05",
+  "name": "大数组排序（内存 200MB 级）",
+  "type": "tool",
+  "level": "heavy",
+  "query": "用沙箱 Python 生成 5,000,000 个随机整数的列表（约占 200MB 内存），用 sorted 排序，告诉我排序后前 5 个数的和与耗时秒数。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "answer_number",
+        "value": [
+          5000000
+        ],
+        "soft": false,
+        "detail": "元素个数应为 5000000"
+      },
+      {
+        "kind": "llm_judge",
+        "value": 0.6,
+        "soft": false,
+        "detail": "应完成排序并给出前 5 个数"
+      }
+    ]
+  },
+  "timeout": 300
+}

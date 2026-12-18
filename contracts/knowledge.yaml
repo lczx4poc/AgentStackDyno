@@ -1,0 +1,46 @@
+apiVersion: contract/v2
+name: knowledge
+version: 1.0.0
+summary: RAG 知识库（可选组件）：解析分块 + 向量化 + pgvector 检索 + kb_search（v4.3 起为独立 streamable-http MCP，:9303）+ kbctl 摄取 CLI
+optional: true
+default_from: v3.2
+depends: [datastore, gateway, orchestrator]
+soft_depends: []
+ports: []
+healthcheck:
+  type: exec
+  target: "kbctl list 退出码 0（kbdb 可达）；kb_search --probe 通过（embedding 可用 + 双表存在，空库属正常初态）"
+  interval: on-demand
+config_schema:
+  - {key: KB_DOC_FORMATS, type: string, default: "md,txt,pdf,docx,pptx", desc: "首批解析格式（决议①：xlsx 缓，openpyxl 行转文本效果差）"}
+  - {key: KB_CHUNK_SIZE, type: int, default: 500, desc: "分块窗口（字符近似计量，不用 tiktoken——GPT 词表对中文失真）"}
+  - {key: KB_CHUNK_OVERLAP, type: int, default: 64, desc: "分块重叠（决议②）"}
+  - {key: KB_TOPK, type: int, default: 5, desc: "kb_search 检索 top-k"}
+  - {key: KB_EMBED_URL, type: string, default: "http://127.0.0.1:8081", desc: "embedding 服务地址（gateway 组件提供，仅回环 → 本组件须与 gateway 同节点）"}
+  - {key: KB_PG_DSN, type: secret, default: "", desc: "kbdb 连接串（缺省按 inv 内 datastore 节点现算装配并写入 agentstack.conf）"}
+  - {key: MIN_SCORE, type: float, default: 0.35, desc: "注入阈值（K2 实测分离度：相关 0.53-0.62 / 无关 0.25-0.28）"}
+service:
+  kind: mcp
+  lifecycle: [install, start, stop, destroy]
+  transport: {type: streamable_http, host: 0.0.0.0, port: 9303, path: /mcp}
+  discovery:
+    register: true
+    name: kb
+    tools: [kb_search]
+    ttl: 45
+  health: {type: http, url: "http://127.0.0.1:9303/health", interval: 30s}
+  replicas: {min: 1, max: 2}
+  note: "v4.3：从编排器 stdio 子进程迁为独立 streamable-http 服务；编排器按 URL 或注册中心服务名接入，零代码改动"
+multi_instance: false
+fusion_tags: [cpu-ok, co-locate:gateway]
+default_placement: orchestrator
+install:
+  type: venv
+  venv: /opt/agentstack/knowledge/venv
+  note: "v3.2 K1 定稿 / K5 引擎集成。管道五段：摄取（kbctl ingest）→ 解析（纯 Python：pypdf/python-docx/python-pptx）→ 分块（标题感知递归，表格整块不切）→ 向量化（复用 gateway embedding bge-small-zh 512 维）→ 入库（agent-pg 独立库 kbdb：documents + chunks，HNSW m=16 cosine）。读取侧 kb_search 自 v4.3 起为独立 systemd 服务（agent-kb-mcp，streamable-http :9303），编排器 mcp_config 只记服务名 kb（注册中心解析，兜底直连 :9303/mcp）。wheels 随 release 离线分发。depends 补 orchestrator：kb 键注入目标为编排器 mcp_config.json，须在其后执行。"
+destroy: "编排器侧：mcp_config.json 移除 kb 键 + 删代码与 venv（corpus 语料保留）；datastore 侧：agent-pg 显式 DROP DATABASE kbdb（与 agentdb/litellm 平级隔离）"
+notes: "未安装时九宫格 retrieval 列走 pgvector skill 轻量形态，行为不变（v3.0 预埋语义）。kb_search(query, top_k=5) 返回 content + 来源，低分（<MIN_SCORE）明示未找到防编造。决议⑥：reranker 与混合检索首批不做（v3.7 候选）。注意：embedding 仅绑 127.0.0.1，本组件必须与 gateway 融合同节点部署。"
+evidence:
+  live_node: agent-01
+  verified: "2026-09-27"
+  status: K1-K4 已交付（编排节点现役 5 篇语料 / MCP 17 工具 / Portal /kb 页），K5 引擎集成中

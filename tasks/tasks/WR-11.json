@@ -1,0 +1,39 @@
+{
+  "id": "WR-11",
+  "name": "登录失败 FAQ 五条",
+  "level": "light",
+  "type": "office",
+  "tags": [
+    "office",
+    "faq",
+    "structure"
+  ],
+  "timeout": 240,
+  "query": "为『系统登录失败』写 5 条 FAQ，每条包含：现象、原因、解决办法。用表格或分条形式，条数必须正好 5 条。",
+  "expected": {
+    "behavior": [
+      "正好 5 条",
+      "每条三要素齐全"
+    ],
+    "judge": [
+      {
+        "kind": "answer_structure",
+        "check": "count",
+        "value": 5,
+        "pattern": "(?m)^\\s*(?:[#*\\-\\s]*)(?:\\d+[.、)）]|[一二三四五]、|Q\\d+[:：]|问题\\s*\\d+)"
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "现象",
+          "原因",
+          "解决"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 180
+      }
+    ]
+  }
+}

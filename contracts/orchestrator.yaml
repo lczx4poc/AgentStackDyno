@@ -1,0 +1,36 @@
+apiVersion: contract/v1
+name: orchestrator
+version: 1.0.0
+summary: 编排器（LangGraph ReAct + 会话状态机 + taskrun + v29_bench）
+optional: false
+depends: [gateway, datastore]
+soft_depends: []
+ports:
+  - {port: 8000, bind: 0.0.0.0, proto: tcp, service: api}
+healthcheck:
+  type: http
+  liveness:  {path: /health/live,  expect: 200}
+  readiness: {path: /health/ready, expect: 200, timeout: "3s"}
+  interval: 30s
+  legacy_target: "http://127.0.0.1:8000/docs"
+config_schema:
+  - {key: ORCH_PORT, type: int, default: 8000, desc: "API 监听端口"}
+  - {key: MODEL_NAME, type: string, default: agent-main, desc: "LiteLLM 逻辑模型名（业务侧禁止直写物理模型 ID）"}
+  - {key: LITELLM_BASE, type: string, default: "http://127.0.0.1:4000", desc: "网关地址"}
+  # v3.7：Portal→编排器内网令牌（.env 渲染键；portal_server 同机读取 .env 同源）
+  - {key: INTERNAL_TOKEN, type: string, default: "", desc: "内网令牌（fresh 由 release/conf/orchestrator.env 模板导入；/task 强校验）"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: orchestrator
+install:
+  type: systemd
+  units: [agent-orchestrator]
+  venv: /opt/agentstack/orchestrator/venv
+  workdir: /opt/agentstack/orchestrator
+destroy: "systemctl disable --now agent-orchestrator; rm -rf /opt/agentstack/orchestrator"
+notes: "逻辑模型名只在网关侧映射物理模型（2026-09-23 迁移教训）。skill 层 PG DSN 经 SKILL_PG_DSN 注入（.env 由应用 dotenv 加载）。"
+evidence:
+  live_node: agent-01
+  verified: "2026-09-26"
+  units: [agent-orchestrator.service]
+  ports: [8000]

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>命令行参考 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/21-cli.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it on" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 开发者参考</div>
+<h1>命令行参考</h1>
+<p class="lead"><strong>并发与用户数不是一回事</strong>　<code>--conc</code> 控制同一时刻有多少任务在跑；<code>--vusers</code> 控制用几个账号把任务分摊开。</p>
+<p>系统提供六个可独立执行的命令行入口。它们都是纯 Python 脚本，在仓库根目录下用 <code>python3 &lt;路径&gt;</code> 调用， 不依赖额外的 CLI 框架。本文按入口分节，逐个说明子命令、参数与典型用法。</p>
+<div class="tw"><table><thead><tr><th>入口</th><th>路径</th><th>职责</th></tr></thead><tbody><tr><td>测试执行器</td><td><code>tasks/taskrun.py</code></td><td>列题库、看题目、跑任务、出报告</td></tr><tr><td>知识库工具</td><td><code>knowledge/kbctl.py</code></td><td>语料摄取、检索、删除、重建索引</td></tr><tr><td>组件注册中心</td><td><code>engine/registry.py</code></td><td>节点组件登记、心跳、解析、注销</td></tr><tr><td>装配脚本</td><td><code>prepare_components.sh</code></td><td>单机 all-in-one 全量装配</td></tr><tr><td>部署向导</td><td><code>wizard.py</code>、<code>release/deploy_tools/wizard.py</code></td><td>图形化部署 / 扩缩容 / 重置</td></tr><tr><td>mock 工具</td><td><code>mock/recorder.py</code>、<code>mock/sanitize.py</code></td><td>录制回放夹具、检查敏感残留</td></tr></tbody></table></div>
+<h2 id="一taskstaskrunpy">一、tasks/taskrun.py</h2>
+<pre><code>python3 tasks/taskrun.py &lt;子命令&gt; [参数]</code></pre>
+<div class="tw"><table><thead><tr><th>子命令</th><th>作用</th></tr></thead><tbody><tr><td><code>list</code></td><td>列出题库（可按 <code>--level</code> / <code>--type</code> 过滤）</td></tr><tr><td><code>show &lt;task_id&gt;</code></td><td>打印单题的完整定义（query、判据、setup）</td></tr><tr><td><code>run</code></td><td>执行任务并判分，默认自动生成 HTML 报告</td></tr></tbody></table></div>
+<p><code>run</code> 的目标选择是三选一：</p>
+<div class="tw"><table><thead><tr><th>参数</th><th>含义</th></tr></thead><tbody><tr><td><code>&lt;task_id&gt;</code>（位置参数）</td><td>只跑这一题</td></tr><tr><td><code>--task &lt;id&gt;</code></td><td>同上，显式写法</td></tr><tr><td><code>--suite &lt;套件名&gt;</code></td><td>跑一个套件（用中文显示名或套件 id）</td></tr><tr><td><code>--all</code></td><td>跑全部题库</td></tr></tbody></table></div>
+<p><code>run</code> 的执行参数：</p>
+<div class="tw"><table><thead><tr><th>参数</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>--conc &lt;N&gt;</code></td><td>1</td><td>并发数：同一时刻同时执行的任务数</td></tr><tr><td><code>--vusers &lt;N&gt;</code></td><td>0</td><td>多用户模式：以 <code>loadtest_1..N</code> 账号走门户全链路提交，0 为关闭</td></tr><tr><td><code>--no-report</code></td><td>关</td><td>跳过自动生成 HTML 报告</td></tr></tbody></table></div>
+<p>典型用法：</p>
+<pre><code># 看题库里有哪些套件与题目
+python3 tasks/taskrun.py list --level medium
+
+# 单个任务的定义与判据
+python3 tasks/taskrun.py show DP-01
+
+# 跑回环套件，16 并发
+python3 tasks/taskrun.py run --suite loopback --conc 16
+
+# 跑全部题目，2 个用户分摊，不出报告
+python3 tasks/taskrun.py run --all --vusers 2 --no-report</code></pre>
+<div class="note">16 题 + <code>--vusers 2</code> = 每人 8 题按序交替；<code>--conc 1 --vusers 2</code> = 串行交替而非同时执行。</div>
+<h2 id="二knowledgekbctlpy">二、knowledge/kbctl.py</h2>
+<pre><code>python3 knowledge/kbctl.py &lt;子命令&gt; [参数]</code></pre>
+<div class="tw"><table><thead><tr><th>子命令</th><th>参数</th><th>作用</th></tr></thead><tbody><tr><td><code>ingest &lt;path...&gt;</code></td><td><code>-r</code> / <code>--recursive</code> 递归目录</td><td>摄取文档到向量库</td></tr><tr><td><code>list</code></td><td><code>--json</code></td><td>列出已入库文档</td></tr><tr><td><code>delete &lt;source_path&gt;</code></td><td>—</td><td>按来源路径删除</td></tr><tr><td><code>rebuild</code></td><td>—</td><td>重建向量索引</td></tr><tr><td><code>search &lt;query&gt;</code></td><td><code>-k &lt;N&gt;</code> 返回条数、<code>--json</code></td><td>检索并打印命中块</td></tr></tbody></table></div>
+<pre><code>python3 knowledge/kbctl.py ingest ./corpus -r
+python3 knowledge/kbctl.py search &quot;报销流程&quot; -k 5
+python3 knowledge/kbctl.py list --json</code></pre>
+<div class="note"><strong>知识库是可选组件</strong> 契约中标记 <code>optional: true</code>，未启用时检索类任务会自动降级为技能轻量形态。 启用方法见 <a href="07-knowledge.html">知识库</a>。</div>
+<h2 id="三engineregistrypy">三、engine/registry.py</h2>
+<p>组件注册中心记录「哪个节点上装了哪个组件、端口是多少、是否健康」。</p>
+<div class="tw"><table><thead><tr><th>子命令</th><th>作用</th></tr></thead><tbody><tr><td><code>init</code></td><td>初始化注册表结构</td></tr><tr><td><code>register</code></td><td>登记一个组件实例</td></tr><tr><td><code>heartbeat</code></td><td>刷新实例心跳</td></tr><tr><td><code>deregister</code></td><td>注销实例</td></tr><tr><td><code>resolve &lt;组件名&gt;</code></td><td>解析组件的可访问地址</td></tr><tr><td><code>list</code></td><td>列出全部登记项</td></tr></tbody></table></div>
+<pre><code># 注册中心里有没有这台机的登记
+python3 -m engine.registry list
+# 解析某个组件当前落到哪个地址
+python3 -m engine.registry resolve orchestrator</code></pre>
+<h2 id="四单机装配prepare_componentssh">四、单机装配：prepare_components.sh</h2>
+<pre><code>sudo bash prepare_components.sh</code></pre>
+<p>分阶段执行，可重复调用（幂等）：依赖检查 → venv 与精确版本依赖 → PostgreSQL（pgvector）建库导表 → 配置渲染 → systemd 安装 → 服务拉起。每一步都按「内容 / 目录」判定是否已应用，二次执行输出「已满足，跳过」。</p>
+<p>安装过程中会随机生成网关主密钥、LiteLLM UI 口令与 <code>internal_token</code> 并打印到终端，请当场记录。</p>
+<h2 id="五部署向导">五、部署向导</h2>
+<div class="tw"><table><thead><tr><th>入口</th><th>用途</th></tr></thead><tbody><tr><td><code>python3 wizard.py</code></td><td>单机装配的图形化向导，浏览器访问 <code>:8300</code></td></tr><tr><td><code>python3 release/deploy_tools/wizard.py</code></td><td>多机部署 / 运行期扩缩容 / 两档重置</td></tr></tbody></table></div>
+<pre><code># 启动向导（前台）
+python3 wizard.py
+
+# 或从发行的 release 目录启动
+cd release/deploy_tools &amp;&amp; bash start.sh
+# 访问：http://&lt;本机IP&gt;:8300/
+# 停止：pkill -f deploy_tools/wizard.py</code></pre>
+<p>向导是<strong>用完即停</strong>的设计：安装过程需要自由停启（L2 全量重置甚至会销毁门户自身），因此不做常驻自启。 若确需常驻，请另建 enabled 单元，并让向导支持幂等重复启动。</p>
+<h2 id="六mock-工具">六、mock 工具</h2>
+<h3 id="61-录制mockrecorderpy">6.1 录制：mock/recorder.py</h3>
+<p>起一个 OpenAI 兼容的代理，把真实推理的请求与响应录成回放夹具。</p>
+<div class="tw"><table><thead><tr><th>参数</th><th>说明</th></tr></thead><tbody><tr><td><code>--upstream &lt;url&gt;</code></td><td>上游推理端点（<code>.../v1</code>）</td></tr><tr><td><code>--port &lt;N&gt;</code></td><td>录制代理监听端口</td></tr><tr><td><code>--outdir &lt;dir&gt;</code></td><td>夹具输出目录</td></tr><tr><td><code>--label &lt;name&gt;</code></td><td>夹具标签，进入文件名</td></tr></tbody></table></div>
+<pre><code>python3 -m mock.recorder --upstream http://&lt;model-host&gt;:8001/v1 \
+  --port 9399 --outdir ./mock/fixtures --label demo</code></pre>
+<p>录制前请把编排器的模型端点临时指向录制代理；录制产物中的口令与内网地址会被自动脱敏， 映射关系写入 <code>mock/mapping.json</code>。</p>
+<h3 id="62-残留检查mocksanitizepy">6.2 残留检查：mock/sanitize.py</h3>
+<pre><code># 检查单个文件或整个目录（只读，不修改）
+python3 -m mock.sanitize --check mock/fixtures</code></pre>
+<p>有明文口令残留时退出码为 1，可直接用作录制流水线的门禁。<code>--limit &lt;N&gt;</code> 控制每类最多打印几条。</p>
+<h2 id="七退出码约定">七、退出码约定</h2>
+<div class="tw"><table><thead><tr><th>码</th><th>含义</th></tr></thead><tbody><tr><td>0</td><td>成功</td></tr><tr><td>1</td><td>业务失败（判据不通过、发现残留、参数非法）</td></tr><tr><td>2</td><td>参数解析错误</td></tr></tbody></table></div>
+<hr>
+<p>← <a href="20-api.html">HTTP API 参考</a> ｜ <a href="22-configuration.html">配置参考</a> →</p>
+<div class="pager"><a href="20-api.html"><span class="lbl">← 上一篇</span>HTTP API 参考</a><a class="nxt" href="22-configuration.html"><span class="lbl">下一篇 →</span>配置参考</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

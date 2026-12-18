@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Product Positioning and Capability Map · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/01-overview.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it on" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>Product Positioning and Capability Map</h1>
+<p class="lead">Start with the big picture: what AgentStackDyno solves, which parts make up its capabilities, and how its positioning differs from platform-based alternatives.</p>
+<h2 id="1-product-positioning">1. Product Positioning</h2>
+<p>AgentStackDyno is positioned as a <strong>multi-node agent platform for self-hosted enterprise deployments</strong>. Three keywords define it:</p>
+<div class="tw"><table><thead><tr><th>Keyword</th><th>Meaning</th><th>Resulting requirement</th></tr></thead><tbody><tr><td><strong>Enterprise-grade</strong></td><td>Not a single-machine toy, but a system with separated deployment, observability, rollback, and deliverability</td><td>Layered architecture, component contracts, end-to-end trace</td></tr><tr><td><strong>Self-hosted</strong></td><td>Data and models stay inside the customer intranet, with zero external network dependency</td><td>Offline self-contained deployment payload, intranet image registry, local inference integration</td></tr><tr><td><strong>Multi-node</strong></td><td>Orchestration, data, sandbox, and observability can be spread across multiple machines</td><td>inventory model, NFS shared storage, cross-node operations</td></tr></tbody></table></div>
+<div class="note"><strong>In one sentence</strong> Through a three-tier system of "component contracts + deployment engine + graphical wizard", a complex full-stack agent system becomes a product that <strong>a deployment engineer can install in one pass, operations can reset with one click, and business users can use directly</strong>.</div>
+<h2 id="2-problems-it-solves">2. Problems It Solves</h2>
+<p>Enterprises that put agents into production usually get stuck on three kinds of problems. AgentStackDyno is designed around exactly these three:</p>
+<ul>
+<li><strong>"It will not install"</strong> — many components, tangled dependencies, restricted external network. The system ships an offline self-contained deployment payload with images, wheels, and code all embedded; the wizard deploys 15 components in five steps.</li>
+<li><strong>"No way to tell whether it is good"</strong> — agent quality is hard to quantify. The system includes a 136-task task library (16 of them heavy tasks for stress testing), 16 criteria, and a reproducible baseline (temperature=0), plus a 64-task loopback suite and a mock inference service that can stress the orchestrator's own CPU overhead in isolation.</li>
+<li><strong>"Once it breaks, there is no way back"</strong> — a corrupted environment is hard to restore. The system offers two reset tiers, L1 lightweight and L2 full; L2 can wipe a machine back to bare metal and redeploy.</li>
+</ul>
+<h2 id="3-capability-map">3. Capability Map</h2>
+<p>Capabilities are organized along an eight-layer architecture (derived from an enterprise agent layered-architecture methodology) and carried by a four-line separated physical topology.</p>
+<h3 id="31-eight-layer-capability-model">3.1 Eight-Layer Capability Model</h3>
+<div class="tw"><table><thead><tr><th>Layer</th><th>Responsibility</th><th>Implementation in this system</th></tr></thead><tbody><tr><td>① Access and gateway layer</td><td>Unified entry, authentication, routing</td><td>Portal (portal + SSO passwordless login), deployment wizard</td></tr><tr><td>② Orchestration layer (agent kernel)</td><td>Task understanding, planning, tool scheduling, answer generation</td><td>LangGraph: plan → execute → answer ReAct loop</td></tr><tr><td>③ Model access and inference layer</td><td>Model routing, multiple upstreams, usage statistics</td><td>LiteLLM gateway; external inference <code>your-model-name</code></td></tr><tr><td>④ Tool execution and sandbox layer</td><td>Code execution, file read/write, isolation</td><td>sandbox container pool + mcp-fs; tool registry + bind_tools</td></tr><tr><td>⑤ Retrieval and knowledge layer</td><td>Document parsing, vector search, knowledge Q&amp;A</td><td>knowledge component: kbctl + kb_search (pgvector HNSW)</td></tr><tr><td>⑥ Memory and state layer</td><td>Session state, business data</td><td>PostgreSQL (agentdb / kbdb) + Redis sessions</td></tr><tr><td>⑦ Observability layer</td><td>Trace, metrics, logs, load testing</td><td>Langfuse v4 six containers + Prometheus/Grafana + Locust</td></tr><tr><td>⑧ Governance and delivery layer</td><td>Deployment, reset, versioning, reports</td><td>contract layer + deployctl + wizard + reportgen reports</td></tr></tbody></table></div>
+<h3 id="32-four-line-separated-topology">3.2 Four-Line Separated Topology</h3>
+<p>The capability layers are a logical view. Physically the system is split into four lines by responsibility, each its own node, without interfering with one another:</p>
+<ul>
+<li><strong>Orchestration line (agent-01)</strong> — Portal, orchestrator, LiteLLM gateway, bge embedding, NFS server. The "brain" of the system.</li>
+<li><strong>Data line (agent-02)</strong> — PostgreSQL + pgvector, Redis. Business database agentdb, vector database kbdb, session cache.</li>
+<li><strong>Sandbox line (agent-02b)</strong> — sandbox container pool and execution runner. Isolated environment for code execution and artifact generation.</li>
+<li><strong>Observability line (agent-03)</strong> — Langfuse, Prometheus, Grafana, Locust. End-to-end trace and load testing.</li>
+</ul>
+<h2 id="4-technology-stack">4. Technology Stack</h2>
+<div class="tw"><table><thead><tr><th>Domain</th><th>Choice</th><th>Notes</th></tr></thead><tbody><tr><td>Orchestration framework</td><td>LangGraph</td><td>Graph nodes plan / execute / answer, synchronous invoke</td></tr><tr><td>Model gateway</td><td>LiteLLM</td><td>Unified OpenAI-compatible interface, multi-upstream routing and usage statistics</td></tr><tr><td>Tool protocol</td><td>MCP (stdio)</td><td>Five servers: fs / fetch / pg / kb / ssh</td></tr><tr><td>Vector search</td><td>pgvector 0.8.6 (HNSW)</td><td>m=16, ef_construction=64, cosine</td></tr><tr><td>Embedding</td><td>bge-small-zh-v1.5 (512 dimensions)</td><td>llama-server exposes <code>/v1/embeddings</code>, CPU only</td></tr><tr><td>Database</td><td>PostgreSQL + Redis</td><td>Business database, vector database, session cache</td></tr><tr><td>Observability</td><td>Langfuse v4.43 + Prometheus + Grafana</td><td>events_only mode, end-to-end observation</td></tr><tr><td>Deployment engine</td><td>deployctl (in-house, pure Python)</td><td>Drops Ansible; orchestrates components by contract</td></tr><tr><td>Frontend</td><td>Plain vanilla HTML/JS</td><td>Portal serves embedded pages from a single service, no frontend framework dependency</td></tr></tbody></table></div>
+<h2 id="5-current-version-status">5. Current Version Status</h2>
+<ul>
+<li><strong>v4.35</strong>: version this manual was written for</li>
+<li><strong>10 kinds</strong>: criteria DSL</li>
+<li><strong>15</strong>: contract-based component provisioning</li>
+<li><strong>64+16 tasks</strong>: loopback + heavy tasks</li>
+</ul>
+<ul>
+<li><strong>Documentation version: v4.35</strong> (the version in service when this manual was written) — building on multi-user and isolation in v3.7, v3.8 delivered <strong>cluster elasticity</strong> (placement as a first-class citizen, runtime scale out and scale in on the "Cluster Scaling" page, automatic Portal restart on scaling), a <strong>dashboard-style overview</strong> (sectioned white cards, type-distribution donut, stacked bar chart of test-run results), a <strong>closed observability loop for multi-user</strong> (user count selection → multi-user report view → sandbox container to user mapping), and <strong>task library governance</strong> (120 standing tasks + 16 heavy_tasks, the full library is runnable).</li>
+<li><strong>Primary metric retained from v3.6: orchestrator CPU ms/request</strong> — measured at two-digit milliseconds in the loopback concurrency tiers and stable across concurrency levels; combined with the "peak-core burst model" (mean and peak differ by 8–15x) for capacity extrapolation.</li>
+<li>Full version history is in <code>CHANGELOG.md</code> at the repository root.</li>
+</ul>
+<h2 id="6-positioning-difference-from-platform-based-solutions">6. Positioning Difference from Platform-Based Solutions</h2>
+<p>Early in the project, two combinations were studied in parallel: <strong>combination A = self-built full stack</strong> (this system), and <strong>combination B = built on a platform such as Dify</strong>. The trade-offs between them shaped the design direction of this system:</p>
+<div class="tw"><table><thead><tr><th>Dimension</th><th>Self-built full stack (AgentStackDyno)</th><th>Platform-based (Dify, etc.)</th></tr></thead><tbody><tr><td>Control</td><td>Every layer is replaceable, observable, and quantifiable</td><td>Constrained by platform boundaries; deep customization is limited</td></tr><tr><td>Self-hosting</td><td>Fully offline and self-contained; data never leaves the intranet</td><td>Depends on platform capabilities and version</td></tr><tr><td>Quantifiability</td><td>Ships with task library / criteria / reference tables and can answer "what runs at what scale on which configuration"</td><td>Weak testing capability; quantitative evidence must be built in-house</td></tr><tr><td>Cost</td><td>High build and maintenance cost; requires engineering capability</td><td>Fast to start; low upfront cost</td></tr></tbody></table></div>
+<div class="note"><strong>Note</strong> Combination B (Dify) exists in the project only as a documentation-level comparison; a second environment was never fully deployed. This manual focuses on combination A, AgentStackDyno itself.</div>
+<hr>
+<p><a href="02-architecture.html">Architecture and Component Contracts</a> →</p>
+<div class="pager"><a class="nxt" href="02-architecture.html"><span class="lbl">Next →</span>Architecture and Component Contracts</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

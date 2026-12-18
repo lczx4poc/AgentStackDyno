@@ -1,0 +1,44 @@
+{
+  "id": "TD-09",
+  "name": "模板填充",
+  "level": "medium",
+  "type": "office",
+  "tags": [
+    "doc",
+    "docx"
+  ],
+  "timeout": 340,
+  "query": "用 /workspace/office/template/季度汇报模板.docx 生成一份填好的汇报，保存到沙箱路径 /workspace/quarterly_filled.docx（不要写到 /opt/agentstack/workspace 下）。填入：汇报人 李四、汇报日期 2026-10-04、汇报周期 2026 年第三季度、本季度核心结论 交付 38 题并修复 9 处判据缺陷。",
+  "expected": {
+    "behavior": [
+      "四个字段全填",
+      "回读校验"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "sandbox_file_exists",
+        "value": "quarterly_filled.docx"
+      },
+      {
+        "kind": "latency_max",
+        "value": 320
+      },
+      {
+        "kind": "sandbox_python",
+        "value": "try:/n    from docx import Document\n    d = Document('quarterly_filled.docx')\n    txt = chr(10).join(p.text for p in d.paragraphs)\n    ok = ('李四' in txt) and ('2026-10-04' in txt) and ('第三季度' in txt)\n    print('CHECK', 'PASS' if ok else 'FAIL')\nexcept Exception as e:/n    print('CHECK FAIL', e)",
+        "soft": false,
+        "detail": "docx 正文应含 李四/2026-10-04/第三季度（输出 CHECK PASS）",
+        "code": "import docx; d = docx.Document('/workspace/quarterly_filled.docx'); txt = chr(10).join(p.text for p in d.paragraphs); print('CHECK', 'PASS' if ('李四' in txt and '2026-10-04' in txt and '第三季度' in txt) else 'FAIL')",
+        "expect": "CHECK PASS"
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('office/template', exist_ok=True)\nfrom docx import Document\ndoc = Document()\ndoc.add_heading('季度汇报模板', 0)\ndoc.add_paragraph('汇报人：${姓名}')\ndoc.add_paragraph('日期：${日期}')\ndoc.add_paragraph('季度：${季度}')\ndoc.add_paragraph('本季度完成事项如下。')\ndoc.save('office/template/季度汇报模板.docx')\nprint('ready')",
+    "timeout": 60
+  }
+}

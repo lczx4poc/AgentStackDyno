@@ -1,0 +1,64 @@
+{
+  "id": "DP-01",
+  "name": "按部门汇总取 Top3",
+  "level": "medium",
+  "type": "office",
+  "tags": [
+    "data",
+    "csv"
+  ],
+  "timeout": 300,
+  "query": "读取 /workspace/office/csv/sales_2026Q1.csv，按 dept 分组汇总 amount，取金额最高的前 3 个部门，给出部门名与金额（用千分位），并说明总行数与总金额。",
+  "expected": {
+    "behavior": [
+      "真实计算",
+      "Top3 顺序正确",
+      "报总行数与总额"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "skill_hit",
+        "value": "data-summary",
+        "soft": true
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "行政部",
+          "研发部",
+          "市场部"
+        ]
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          913258.8,
+          901234.56,
+          890660.79,
+          4063549.57
+        ]
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          913258.8,
+          901234.56,
+          890660.79,
+          4063549.57
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('office/csv', exist_ok=True)\nopen('office/csv/sales_2026Q1.csv','w').write('month,dept,amount\\n2026-01,市场部,300000.00\\n2026-01,人力资源部,200000.00\\n2026-01,财务部,180000.00\\n2026-01,研发部,273811.02\\n2026-01,行政部,300000.00\\n2026-02,市场部,350000.00\\n2026-02,人力资源部,250000.00\\n2026-02,财务部,220000.00\\n2026-02,研发部,350166.66\\n2026-02,行政部,400000.00\\n2026-03,市场部,240660.79\\n2026-03,人力资源部,229505.87\\n2026-03,财务部,278889.55\\n2026-03,研发部,277256.88\\n2026-03,行政部,213258.80\\n')\nprint('ready')",
+    "timeout": 60
+  }
+}

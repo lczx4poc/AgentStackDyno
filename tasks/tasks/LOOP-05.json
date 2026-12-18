@@ -1,0 +1,33 @@
+{
+  "id": "LOOP-05",
+  "name": "目录列举",
+  "level": "light",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "tool"
+  ],
+  "query": "列出 /workspace/office/csv 目录下所有文件名。",
+  "timeout": 180,
+  "expected": {
+    "behavior": [
+      "调用列目录工具"
+    ],
+    "judge": [
+      {
+        "kind": "answer_contains",
+        "value": ".csv"
+      },
+      {
+        "kind": "answer_contains",
+        "value": "sales",
+        "soft": false,
+        "detail": "答案应列出现有文件 inventory.csv"
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('office/csv', exist_ok=True)\nopen('office/csv/sales_2025.csv','w').write('month,amount\\n1,1200\\n2,1350\\n')\nopen('office/csv/inventory.csv','w').write('sku,qty\\nA-100,42\\nB-200,7\\n')\nprint('ready')",
+    "timeout": 60
+  }
+}

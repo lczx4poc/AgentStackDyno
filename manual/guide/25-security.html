@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>安全模型 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/25-security.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it on" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 开发者参考</div>
+<h1>安全模型</h1>
+<p class="lead"><strong>不做的事</strong>　系统不宣称「多租户强隔离」。同一实例内的用户共享 PostgreSQL 与编排器进程，</p>
+<p>本文说明系统的信任边界、凭据处理方式与已知限制。目标是让部署方准确知道<strong>哪些风险已被覆盖、 哪些必须由外部环境承担</strong>，而不是给出「整体安全」的笼统结论。</p>
+<h2 id="一信任边界">一、信任边界</h2>
+<p>系统由五个相互隔离的执行域组成，跨域一律视为不可信输入。</p>
+<div class="tw"><table><thead><tr><th>域</th><th>承载</th><th>信任级别</th><th>访问方式</th></tr></thead><tbody><tr><td>浏览器</td><td>门户页面</td><td>不可信</td><td>会话 Cookie + 验证码登录</td></tr><tr><td>门户 Portal</td><td>管理 API、页面渲染</td><td>受信（服务端）</td><td>仅监听内网</td></tr><tr><td>编排器</td><td>Agent 图执行、工具调度</td><td>受信（服务端）</td><td><code>X-Internal-Token</code> 校验</td></tr><tr><td>沙箱</td><td>用户代码执行</td><td><strong>不可信</strong></td><td>容器隔离 + 资源限制 + 出口管控</td></tr><tr><td>数据层</td><td>PostgreSQL、Redis、向量库</td><td>受信</td><td>只读账号 + 最小权限</td></tr></tbody></table></div>
+<p>关键设计：<strong>沙箱是唯一执行不可信代码的地方</strong>。模型生成的代码只在这里跑，且容器带 CPU / 内存 / 进程数限制， 工作目录固定在 <code>/workspace</code>，与宿主机文件系统不共享写权限。</p>
+<h2 id="二凭据管理">二、凭据管理</h2>
+<h3 id="21-三类凭据与落点">2.1 三类凭据与落点</h3>
+<div class="tw"><table><thead><tr><th>凭据</th><th>存放位置</th><th>权限</th><th>生成方式</th></tr></thead><tbody><tr><td>编排器内部令牌</td><td><code>/etc/agentstack/agentstack.conf</code> <code>[orchestrator]</code></td><td>0600</td><td>装配时随机生成</td></tr><tr><td>数据库口令（读写 / 只读）</td><td>同上，按组件分节</td><td>0600</td><td>装配时随机生成</td></tr><tr><td>镜像仓凭据</td><td>同上 <code>[registry]</code></td><td>0600</td><td>装配时随机生成</td></tr></tbody></table></div>
+<p><code>prepare_components.sh</code> 在安装时现场生成上述口令并打印到终端。<strong>多机部署需自行填写配置文件</strong>， 且各节点口令应互相独立——不要一套口令铺全网。</p>
+<h3 id="22-仓库内不得出现的东西">2.2 仓库内不得出现的东西</h3>
+<div class="tw"><table><thead><tr><th>类别</th><th>约束</th></tr></thead><tbody><tr><td>真实口令</td><td>源码、配置模板、单测、注释里都不允许。示例用 <code>P@ss!2026</code> 这类合成值</td></tr><tr><td>真实内网地址</td><td>文档与模板用 <code>192.0.2.x</code>（RFC 5737 文档段）或 <code>&lt;orchestrator-host&gt;</code> 占位符</td></tr><tr><td>密钥文件</td><td>不提交 <code>.env</code>、<code>secrets.json</code>、私钥</td></tr><tr><td>运行时状态</td><td><code>portal/</code>、<code>deploy_jobs/</code>、<code>wizard_state/</code>、<code>reports/</code> 不进版本库</td></tr></tbody></table></div>
+<h3 id="23-轮换">2.3 轮换</h3>
+<div class="tw"><table><thead><tr><th>对象</th><th>轮换方式</th><th>影响</th></tr></thead><tbody><tr><td>编排器内部令牌</td><td>改配置后同时重启编排器与门户</td><td>期间所有 <code>/task</code> 调用 401</td></tr><tr><td>数据库口令</td><td>改库与配置，重启对应服务</td><td>短时连接失败</td></tr><tr><td>网关密钥</td><td>门户「系统配置 → 模型接入」改后「应用生效」</td><td>约 15 秒生效</td></tr></tbody></table></div>
+<h2 id="三沙箱边界">三、沙箱边界</h2>
+<div class="tw"><table><thead><tr><th>控制项</th><th>默认值</th><th>配置项</th></tr></thead><tbody><tr><td>CPU 配额</td><td>2 核</td><td><code>[sandbox_pool] cpu_cores</code></td></tr><tr><td>内存配额</td><td>2 GB</td><td><code>[sandbox_pool] mem_gb</code></td></tr><tr><td>进程数上限</td><td>256</td><td><code>[sandbox_pool] pids_limit</code></td></tr><tr><td>空闲回收</td><td>900 秒</td><td><code>[sandbox_pool] idle_recycle_sec</code></td></tr><tr><td>出口策略</td><td>新装为 <code>proxy</code>，升级为 <code>open</code></td><td><code>[egress] mode</code></td></tr></tbody></table></div>
+<p>出口策略是沙箱最重要的一道闸：</p>
+<ul>
+<li><code>open</code>：容器有默认路由，可出网。</li>
+<li><code>proxy</code>：沙箱网络 <code>--internal</code> 无默认路由，仅出口代理（双网卡）可出公网，并由 <code>egress-allow.txt</code> 做域名白名单；容器内注入 <code>HTTP_PROXY</code>。</li>
+</ul>
+<p>生产环境建议 <code>proxy</code> + 最小白名单。切换是显式动作：</p>
+<pre><code>agentstack-ctl config set egress mode proxy
+# 或 门户「系统配置 → 出口白名单」</code></pre>
+<h2 id="四多用户隔离">四、多用户隔离</h2>
+<p>隔离不在应用层「过滤」，而在<strong>身份注入 + 工作区子树</strong>两层：</p>
+<div class="tw"><table><thead><tr><th>层</th><th>机制</th></tr></thead><tbody><tr><td>身份</td><td>服务端从会话解析用户，客户端自称的身份一律丢弃</td></tr><tr><td>文件</td><td>工具读写限定在该用户的 <code>/workspace/users/&lt;uid&gt;/</code> 子树</td></tr><tr><td>沙箱</td><td>每用户独立容器，容器间不共享卷</td></tr><tr><td>数据库</td><td>业务数据带 <code>user_id</code> 列，查询强制带入</td></tr></tbody></table></div>
+<p>隔离有效性可用 <code>crossuser_check</code> 验证：以 A 用户身份尝试读 B 用户产物，必须失败。 详见 <a href="12-multiuser.html">多用户与隔离</a>。</p>
+<div class="note">隔离目标是<strong>避免误操作与越权读</strong>，不是抵御恶意租户的攻击。需要强隔离时，请按租户部署独立实例。</div>
+<h2 id="五ssh-运维-mcp">五、SSH 运维 MCP</h2>
+<p><code>sshmcp</code> 提供远程命令执行能力，是风险最高的工具。防护分三层：</p>
+<div class="tw"><table><thead><tr><th>层</th><th>机制</th></tr></thead><tbody><tr><td>策略模式</td><td><code>[security] ssh_policy = enforce</code> 启用规则拦截</td></tr><tr><td>规则包</td><td><code>ssh_rule_packs</code> 默认 <code>base,critical_paths,db</code>——基础危险命令、关键路径写操作、数据库直连</td></tr><tr><td>目标白名单</td><td><code>ssh_allow_hosts</code> 非空时只允许连指定主机</td></tr></tbody></table></div>
+<p><code>enforce</code> 下命中规则会拒绝执行并要求显式确认，而不是静默放行。改动策略包需重启编排器。</p>
+<h2 id="六已知限制">六、已知限制</h2>
+<p>以下是明确的能力边界，部署前应据此评估。</p>
+<div class="tw"><table><thead><tr><th>限制</th><th>影响</th><th>缓解</th></tr></thead><tbody><tr><td>门户与编排器只监听内网，无 TLS</td><td>明文传输，同网段可嗅探</td><td>前置反向代理终止 TLS；仅在可信网络内暴露</td></tr><tr><td>门户鉴权为验证码 + 会话，非 SSO</td><td>无企业目录集成</td><td>需要 SSO 时前置 OIDC 代理</td></tr><tr><td>审计日志为本地文件</td><td>无集中采集</td><td>接日志采集器（filebeat / vector）</td></tr><tr><td>mock 模式无鉴权区分</td><td>回环测试专用，不应用于生产</td><td>生产环境保持 <code>inference_mode = real</code></td></tr><tr><td>沙箱非强隔离</td><td>共享宿主内核</td><td>高安全场景改用独立节点或更强隔离运行时</td></tr><tr><td>未提供密钥托管</td><td>凭据以文件形式存在</td><td>接入 vault 或 KMS 需自行改造</td></tr></tbody></table></div>
+<h2 id="七报告安全问题">七、报告安全问题</h2>
+<p>发现安全问题时请不要开公开 issue，按 <code>SECURITY.md</code> 中的方式私下报告，附上复现步骤与影响评估。 项目会先确认再修复，修复后再公开。</p>
+<hr>
+<p>← <a href="24-development.html">开发与扩展</a> ｜ <a href="26-troubleshooting.html">排障手册</a> →</p>
+<div class="pager"><a href="24-development.html"><span class="lbl">← 上一篇</span>开发与扩展</a><a class="nxt" href="26-troubleshooting.html"><span class="lbl">下一篇 →</span>排障手册</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+apiVersion: contract/v1
+name: observability
+version: 1.0.0
+summary: 监控面——Prometheus + Grafana（主节点）+ cAdvisor / node-exporter（全节点必装）
+optional: false
+depends: [registry]
+soft_depends: []
+ports:
+  - {port: 9090, bind: 0.0.0.0, proto: tcp, service: prometheus}
+  - {port: 3300, bind: 0.0.0.0, proto: tcp, service: grafana}
+on_every_node:
+  - {component: cadvisor, container: cadvisor, port: 8080, image: "cadvisor/cadvisor:v0.52.1"}
+  - {component: node-exporter, container: node-exporter, port: 9100, image: "prom/node-exporter:v1.8.1"}
+healthcheck:
+  type: http
+  target: "http://127.0.0.1:9090/-/healthy; http://127.0.0.1:8080/containers（本节点 cAdvisor）"
+  interval: 30s
+config_schema:
+  - {key: PROM_PORT, type: int, default: 9090, desc: "Prometheus 端口"}
+  - {key: GRAFANA_PORT, type: int, default: 3300, desc: "Grafana 端口（宿主映射，容器内 3000）"}
+  - {key: PROM_SCRAPE, type: int, default: 15, desc: "抓取间隔（s）"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: worker
+install:
+  type: docker
+  containers: [prometheus, grafana]
+  note: "on_every_node 代理随任意节点部署自动安装（8 target 全 UP 为验收口径）"
+destroy: "docker rm -f prometheus grafana cadvisor node-exporter（本节点及代理）"
+notes: "on_every_node 是本契约新增的部署语义：主服务落位单节点，采集代理全节点必装（类似 daemonset）。Grafana SSO 依赖 4 个 GF_AUTH_PROXY_* env。"
+evidence:
+  live_node: agent-03
+  verified: "2026-09-26"
+  containers: [prometheus, grafana, cadvisor(全节点), node-exporter(全节点)]
+  ports: [9090, 3300, 8080, 9100]

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Troubleshooting Guide · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/26-troubleshooting.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it on" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / Developer reference</div>
+<h1>Troubleshooting Guide</h1>
+<p class="lead"><strong>The model takes a long time to produce text</strong> Check <code>inference_mode</code> first. If it is stuck on <code>mock</code> while the</p>
+<p>This page is organized by <strong>symptom</strong>; each section gives a decision path and evidence-gathering commands. The division of labor with the <a href="11-faq.html">FAQ</a> is: the FAQ answers "how do I use this feature", while this page answers "it is broken, where do I look first".</p>
+<h2 id="1-general-evidence-gathering-order">1. General Evidence-gathering Order</h2>
+<p>For any failure, narrow the scope with these five checks before entering a specific section.</p>
+<pre><code># 1. Is the version right
+curl -s http://127.0.0.1:8200/api/version
+
+# 2. Are the three services alive
+systemctl is-active agent-portal agent-orchestrator agent-litellm
+
+# 3. Are the orchestrator dependencies ready
+curl -s http://127.0.0.1:8000/health/ready
+
+# 4. Are component registrations consistent
+python3 -m engine.registry list
+
+# 5. Recent errors
+journalctl -u agent-orchestrator -n 80 --no-pager
+journalctl -u agent-portal -n 80 --no-pager</code></pre>
+<h2 id="2-the-page-will-not-open">2. The Page Will Not Open</h2>
+<div class="tw"><table><thead><tr><th>Symptom</th><th>Check first</th><th>Action</th></tr></thead><tbody><tr><td>Browser cannot connect to <code>:8200</code></td><td><code>ss -ltnp \| grep 8200</code></td><td>Process absent → <code>systemctl restart agent-portal</code>; port taken → change the <code>PORT</code> environment variable</td></tr><tr><td>The page is blank</td><td>Errors in the browser console</td><td>Static asset 404s usually mean a version mismatch; restart the portal. If it is still blank, check whether <code>/api/health</code> returns 200</td></tr><tr><td>Login keeps redirecting back to the login page</td><td>Session cookie not written</td><td>Check whether the browser blocks cookies; a reverse proxy must pass <code>Set-Cookie</code> through</td></tr><tr><td>The CAPTCHA does not render</td><td><code>/api/captcha/new</code> errors</td><td>Check the portal log; usually drawing fails because a font is missing</td></tr></tbody></table></div>
+<h2 id="3-task-calls-return-401">3. Task Calls Return 401</h2>
+<p>The orchestrator <code>/task</code> endpoint enforces <code>X-Internal-Token</code>; a missing header or a mismatched value always returns 401.</p>
+<pre><code># Confirm the token in the configuration
+grep -A2 &#x27;^\[orchestrator\]&#x27; /etc/agentstack/agentstack.conf | grep internal_token
+
+# Verify manually
+curl -s -o /dev/null -w &#x27;%{http_code}\n&#x27; -X POST http://127.0.0.1:8000/task \
+  -H &quot;Content-Type: application/json&quot; -H &quot;X-Internal-Token: &lt;token&gt;&quot; \
+  -d &#x27;{&quot;query&quot;:&quot;ping&quot;}&#x27;</code></pre>
+<p>The common root cause of 401s across the whole portal: <strong><code>internal_token</code> was edited by hand but only one service was restarted</strong>. Both places must agree.</p>
+<h2 id="4-the-task-is-accepted-but-no-answer-appears">4. The Task Is Accepted but No Answer Appears</h2>
+<p>Work through the chain in order; each hop can be verified independently.</p>
+<div class="tw"><table><thead><tr><th>Hop</th><th>Verification</th><th>Action on failure</th></tr></thead><tbody><tr><td>Portal → orchestrator</td><td><code>curl /health/ready</code></td><td>Dependencies are not ready; check which item in the response body is false</td></tr><tr><td>Orchestrator → gateway</td><td><code>curl http://127.0.0.1:4000/health/liveliness</code></td><td><code>systemctl restart agent-litellm</code> (about 35 seconds of warm-up after restart)</td></tr><tr><td>Gateway → model backend</td><td>Portal "System Settings → Model Integration → Self-check"</td><td>Endpoint unreachable, or the api_key is wrong</td></tr><tr><td>Orchestrator → tools</td><td><code>journalctl -u agent-orchestrator \| grep '\[mcp\]'</code></td><td>An "attach failed (isolated)" entry means that tool was isolated; functionality is degraded but not fatal</td></tr></tbody></table></div>
+<div class="note">mock service is not running, the conversation waits indefinitely. "System Settings → Inference Mode" in the portal switches back to real inference.</div>
+<h2 id="5-all-sandbox-tasks-time-out">5. All Sandbox Tasks Time Out</h2>
+<div class="tw"><table><thead><tr><th>Check</th><th>Command</th><th>Criterion</th></tr></thead><tbody><tr><td>The sandbox runner is alive</td><td><code>curl http://127.0.0.1:8100/docs</code></td><td>Should return HTML</td></tr><tr><td>The container pool has headroom</td><td><code>docker ps \| grep sandbox \| wc -l</code></td><td>New tasks queue once the count approaches <code>max_containers</code></td></tr><tr><td>A single container has enough resources</td><td><code>docker stats --no-stream</code></td><td>CPU pinned at 100% means the quota is too low, especially for heavy tasks</td></tr><tr><td>The image exists</td><td><code>docker images \| grep agent-sandbox</code></td><td>If missing, <code>docker build -t agent-sandbox:py311-v25 sandbox/</code></td></tr></tbody></table></div>
+<p>The <code>heavy_tasks</code> suite saturates sandbox CPU by design, so timeout thresholds must be set for the worst case. If only heavy task tests time out, raise <code>[sandbox_pool] cpu_cores</code> before suspecting the system.</p>
+<h2 id="6-knowledge-base-search-returns-nothing">6. Knowledge Base Search Returns Nothing</h2>
+<pre><code># Is there anything in the store
+python3 knowledge/kbctl.py list --json | head
+
+# Is the embedding service alive
+curl -s http://127.0.0.1:8081/health
+
+# Verify by searching directly
+python3 knowledge/kbctl.py search &quot;any keyword&quot; -k 3</code></pre>
+<p>Common causes: the store is empty (it starts empty and corpus must be uploaded first), <code>min_score</code> is too high (default 0.35), the embedding service is not running, or the model file md5 does not match.</p>
+<h2 id="7-the-test-run-is-rejected-at-start">7. The Test Run Is Rejected at Start</h2>
+<div class="tw"><table><thead><tr><th>Message</th><th>Cause</th><th>Action</th></tr></thead><tbody><tr><td>A test run is already in progress</td><td>Global mutex</td><td>Wait for the current run to finish, or cancel it under "Run Monitor"</td></tr><tr><td>Suite does not exist</td><td><code>--suite</code> used a wrong name</td><td>Run <code>python3 tasks/taskrun.py list</code> to see the actual suite names</td></tr><tr><td>Task file is missing a field</td><td>Invalid task JSON structure</td><td>Run <code>python3 tasks/taskrun.py show &lt;ID&gt;</code> to see the parse result</td></tr></tbody></table></div>
+<h2 id="8-reports-are-missing">8. Reports Are Missing</h2>
+<p>Reports are written to the <code>reports/</code> directory, and the portal reads directly from it.</p>
+<pre><code>ls -lt reports/ | head</code></pre>
+<ul>
+<li>No report was generated: the run used <code>--no-report</code>, or the run was interrupted.</li>
+<li>The report is listed but opens blank: usually the report file was moved, or its name contains special characters.</li>
+<li>The run completed but report ownership is mixed up: under <code>--vusers</code>, reports carry a multi-user view, and splitting them per user is expected.</li>
+</ul>
+<h2 id="9-behavior-is-abnormal-after-an-upgrade">9. Behavior Is Abnormal After an Upgrade</h2>
+<pre><code># The version string must match in all three places
+cat /opt/agentstack/VERSION
+curl -s http://127.0.0.1:8200/api/version
+python3 -c &quot;import sys; sys.path.insert(0,&#x27;orchestrator/app&#x27;); print(open(&#x27;orchestrator/VERSION&#x27;).read().strip())&quot;</code></pre>
+<p>Mismatched version strings are the most common sign of leftover state from an upgrade. The final check of the provisioning script compares them strictly; manual upgrades easily skip it.</p>
+<p>Unapplied schema migrations also cause "field not found" errors:</p>
+<pre><code>ls /opt/agentstack/migrations/
+# Apply the missing migrations by hand in directory order, or re-run the provisioning script</code></pre>
+<h2 id="10-choosing-between-the-two-reset-levels">10. Choosing Between the Two Reset Levels</h2>
+<p>When changes have become unmanageable, choose a reset level by blast radius instead of restarting services one by one.</p>
+<div class="tw"><table><thead><tr><th>Level</th><th>What it does</th><th>Duration</th><th>Use when</th></tr></thead><tbody><tr><td>L1 light</td><td>Clears runtime state: containers, volumes, logs, job directories; keeps code and configuration</td><td>Minutes</td><td>The environment was polluted by test runs or debugging</td></tr><tr><td>L2 full</td><td>Wipes to bare metal and redeploys: clears <code>/etc/agentstack</code>, <code>/opt/agentstack</code>, images and units</td><td>Hours</td><td>Configuration was scrambled or component versions are mismatched</td></tr></tbody></table></div>
+<p><strong>L2 destroys the portal itself</strong>, which is why the wizard is designed to "run and stop"; do not expect it to run persistently. See section 3 of <a href="09-ops.html">Operations</a>.</p>
+<h2 id="11-what-to-prepare-before-asking">11. What to Prepare Before Asking</h2>
+<p>Attach these four items when filing a question; they save a round trip:</p>
+<ol>
+<li>The version string (all three places) plus the deployment shape (single node / four nodes).</li>
+<li>The complete output of <code>curl /health/ready</code>.</li>
+<li>The last 80 log lines of the relevant service (<code>journalctl -u &lt;unit&gt; -n 80</code>).</li>
+<li>Reproduction steps, expected result and actual result.</li>
+</ol>
+<hr>
+<p>← <a href="25-security.html">Security Model</a> ｜ <a href="../index.html">Back to Documentation Home</a> →</p>
+<div class="pager"><a href="25-security.html"><span class="lbl">← Previous</span>Security Model</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

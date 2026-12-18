@@ -1,0 +1,13 @@
+[Unit]
+Description=Agent embedding (bge :8081)
+After=network.target docker.service
+
+[Service]
+WorkingDirectory=/opt/agentstack
+ExecStart=/opt/agentstack/llama-server-cpu-v0.3.0 -m /opt/agentstack/models/bge-small-zh-v1.5-q8_0.gguf --embedding --pooling mean --host 127.0.0.1 --port 8081 -c 512 -t 4
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

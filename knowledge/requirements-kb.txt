@@ -1,0 +1,6 @@
+# knowledge 组件 Python 依赖（v3.2 K2，版本锁定——部署载荷自包含口径，wheels 随 release 走）
+psycopg2-binary==2.9.10
+pypdf==5.1.0
+python-docx==1.1.2
+python-pptx==1.0.2
+mcp==1.30.0

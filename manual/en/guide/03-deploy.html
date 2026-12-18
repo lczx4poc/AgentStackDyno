@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deployment Guide · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/03-deploy.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it on" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>Deployment Guide</h1>
+<p class="lead">The complete path from a bare system to 15 fully provisioned components. The primary path is the five-step deployment wizard.</p>
+<p>Primary path <strong>Web wizard :8300</strong> · alternative <strong>deployctl CLI</strong> · deployment payload<strong> assembled on demand</strong></p>
+<div class="note"><strong>Two deployment paths — pick the right entry point first</strong> This page describes deployment from the <strong>offline deployment payload</strong> (containing image snapshots and wheels, with zero external network dependency). Starting from this repository's source code, those offline assets are not present; use the <strong>online provisioning</strong> path instead: <code>python3 wizard.py</code> (Web wizard, :8300) or <code>sudo bash prepare_components.sh</code> (command line). Both call the same component provisioning logic; only the dependency source differs — pulled online versus bundled offline.</div>
+<h2 id="1-before-deployment">1. Before Deployment</h2>
+<div class="tw"><table><thead><tr><th>Item</th><th>Requirement</th></tr></thead><tbody><tr><td>Nodes</td><td>At least 1 (all-in-one), 4 recommended (four separated roles); all reachable as root and mutually reachable on the intranet</td></tr><tr><td>Operating system</td><td>Linux, time zone uniformly Asia/Shanghai, intranet time sync between nodes</td></tr><tr><td>Release package</td><td><code>AgentStackDyno_YYYYMMDD_vX.Y.tar.gz</code>, offline and self-contained</td></tr><tr><td>Network</td><td>Zero external dependency: images, wheels, and code are all embedded in the package</td></tr><tr><td>Credentials</td><td>Root credentials for each node; ed25519 mutual trust recommended across the cluster</td></tr></tbody></table></div>
+<h2 id="2-release-package-layout">2. Release Package Layout</h2>
+<p>The deployment payload is the product of the "offline self-contained" hard principle: extract and use, with no dependence on any public resource.</p>
+<div class="tw"><table><thead><tr><th>Content</th><th>Description</th></tr></thead><tbody><tr><td><code>images-registry.tgz</code></td><td>Private registry storage snapshot (about 1.7 G); extraction loads it into the registry</td></tr><tr><td><code>wheels/</code></td><td>Python dependency wheels for each component (uniformly python3.11), for offline installation</td></tr><tr><td><code>code/</code></td><td>Component code packages (orchestrator / portal / knowledge / engine, etc.)</td></tr><tr><td><code>contracts/</code></td><td>Component contract YAML (authoritative directory <code>/opt/agentstack/contracts</code>)</td></tr><tr><td><code>release/</code></td><td>The wizard itself (the <code>:8300</code> service) and the <code>VERSION</code> file</td></tr></tbody></table></div>
+<div class="note"><strong>No runtime state in the deployment payload</strong> Runtime directories such as <code>portal/ deploy_jobs/ wizard_state/ wizard_logs/ reports/</code> must not be mixed into the package — these are site state and should not be distributed with it.</div>
+<h2 id="3-five-step-deployment-wizard-primary-path">3. Five-Step Deployment Wizard (Primary Path)</h2>
+<p>The wizard is a standalone service (default <code>:8300</code>) started by <code>agent-bootstrap</code>. It is both the deployment entry point and the environment reset entry point — because an L2 reset destroys the Portal itself, the wizard must be independent of the objects it manages.</p>
+<p>① Environment check → ② Add nodes → ③ Generate configuration → ④ Run deployment → ⑤ Deployment self-check</p>
+<div class="tw"><table><thead><tr><th>Step</th><th>Action</th><th>Key points</th></tr></thead><tbody><tr><td>① Environment check</td><td>The wizard identifies fresh / deployed / partial</td><td>fresh allows a full deployment; deployed collapses the wizard; partial allows only a full reset</td></tr><tr><td>② Add nodes</td><td>Add one node record per role (name + IP + role bundle)</td><td>The four role bundles do not overlap; all-in-one needs four records with distinct names</td></tr><tr><td>③ Generate configuration</td><td>Generate cluster configuration from the inventory and write it to <code>agentstack.conf</code></td><td>This step creates the partial intermediate state (generated but not installed)</td></tr><tr><td>④ Run deployment</td><td>The engine installs the 13 components by contract, showing per-component status</td><td>Each step runs check → run → verify, idempotent and resumable</td></tr><tr><td>⑤ Deployment self-check</td><td>Health checks and version string validation</td><td>The version string must match the package name exactly; any mismatch marks the site as stale</td></tr></tbody></table></div>
+<h3 id="starting-the-wizard-manually-and-autostart-after-reboot">Starting the Wizard Manually and Autostart After Reboot</h3>
+<p>The deployment wizard is <strong>not a resident service</strong> but a process started on demand during deployment. Its systemd unit is <code>agent-bootstrap</code>, of type <strong>static (cannot be <code>enable</code>d)</strong> — therefore <strong>the wizard does not start automatically after a reboot</strong> and must be started by hand. The other resident units (<code>agent-orchestrator</code> / <code>agent-portal</code> / <code>agent-litellm</code> / <code>agent-embedding</code>) are all <code>enabled</code> and recover automatically after a reboot, so the symptom is "every service looks fine, but the deployment wizard is unreachable".</p>
+<p>After a reboot, start the wizard with:</p>
+<pre><code>cd /opt/agentstack/release/deploy_tools &amp;&amp; bash start.sh
+
+# Open: http://&lt;this-host-IP&gt;:8300/
+# Stop: pkill -f deploy_tools/wizard.py</code></pre>
+<div class="note"><strong>The code location is easy to get wrong</strong> The wizard code is at <code>release/deploy_tools/wizard.py</code>, <strong>not</strong> <code>/opt/agentstack/deploy_wizard/</code> (the latter is an empty directory).</div>
+<div class="note"><strong>Historical issue (fixed)</strong> In older versions, running <code>start.sh</code> a second time failed with <code>Failed to start transient service unit: Unit agent-bootstrap.service already exists.</code> The root cause was that after a transient unit created by <code>systemd-run --collect</code> stopped, <code>/etc/systemd/system/agent-bootstrap.service</code> remained as a static unit, so the next <code>systemd-run</code> collided with the same name — in other words, <strong>the script could only ever succeed once and was guaranteed to fail after a reboot</strong>. The current version fixes this in two places: it runs <code>systemctl stop</code> + <code>reset-failed</code> before starting to clear the leftover unit, and it <strong>falls back to a direct nohup start</strong> when <code>systemd-run</code> fails (the old version fell back only when <code>systemd-run</code> was absent). A message saying "systemd-run failed, falling back to direct nohup start" is a normal fallback and the wizard still comes up.</div>
+<div class="note"><strong>Should it autostart at boot</strong> The wizard must be free to stop and start during installation (an L2 full reset destroys the Portal itself, for example), so "stop when done" is intentional. If a resident autostart is genuinely required, create a separate enabled unit and make the wizard tolerate repeated idempotent starts, rather than changing the transient semantics of the existing <code>agent-bootstrap</code>.</div>
+<h2 id="4-all-in-one-deployment-notes">4. All-in-One Deployment Notes</h2>
+<p>Fill the IP of all four roles with the same machine and the result is a single-machine deployment. Besides the two hard rules ("distinct node names + all four roles present"), four adaptation points need attention (all fixed in earlier releases):</p>
+<div class="tw"><table><thead><tr><th>#</th><th>Adaptation point</th><th>Handling</th></tr></thead><tbody><tr><td>1</td><td>NFS self-mount loop</td><td>The client skips when <code>ip == server_ip</code>, preventing the server from mounting itself</td></tr><tr><td>2</td><td>Prometheus targets</td><td>Generated dynamically from the inventory instead of hard-coding cluster IPs</td></tr><tr><td>3</td><td>sandbox subnet conflict</td><td>Falls back to Docker automatic allocation when creating the fixed subnet fails</td></tr><tr><td>4</td><td>Langfuse port collision</td><td>langfuse-web moved to 13000 and langfuse-redis to 16379, with URLs updated accordingly</td></tr></tbody></table></div>
+<div class="note"><strong>On false partial reports</strong> If the wizard home page shows a "deployment residue detected" banner in the legitimate intermediate state of "generated but not installed", this is a presentation-layer block. There are two ways out: run a full reset in the UI and fill in the form again, or drive the deployment flow directly through the API (the <code>/api/install</code> endpoint itself does not validate tier state).</div>
+<h2 id="5-command-line-deployment-alternative-path">5. Command-Line Deployment (Alternative Path)</h2>
+<p>The engine also offers a CLI path, suitable for automation and batch scenarios:</p>
+<pre><code># 1. Extract the package and enter its directory
+tar xzf AgentStackDyno_YYYYMMDD_vX.Y.tar.gz &amp;&amp; cd AgentStackDyno_*
+
+# 2. Import images into the local registry (extraction loads them)
+# 3. Plan and install from the inventory
+python3 deployctl plan
+DEPLOY_YES=1 python3 deployctl install
+
+# 4. Install a single component only (idempotent and resumable)
+DEPLOY_YES=1 python3 deployctl install --only knowledge
+
+# 5. Check status / uninstall
+python3 deployctl status
+python3 deployctl destroy</code></pre>
+<h2 id="6-post-deployment-acceptance">6. Post-Deployment Acceptance</h2>
+<div class="tw"><table><thead><tr><th>Acceptance item</th><th>Standard</th></tr></thead><tbody><tr><td>Component installation</td><td>13 of 15 components PASS, zero FAIL</td></tr><tr><td>Idempotency</td><td>A second install prints "already satisfied, skipping" for every step</td></tr><tr><td>Version consistency</td><td><code>release/VERSION</code> matches the version string the Portal publishes</td></tr><tr><td>End-to-end conversation</td><td>Send one task; the orchestrator answers normally and writes a report</td></tr><tr><td>Spot check</td><td>Spot-check cases match the existing baseline, with no regression</td></tr></tbody></table></div>
+<div class="note"><strong>Four layers of version validation</strong> The <code>VERSION</code> file → <code>start.sh</code> blocking → wizard preflight characteristic block → frontend red banner. Together the four layers prevent "deploying a stale package by mistake".</div>
+<div class="note"><strong>Upgrade reminder</strong> After changing <code>VERSION</code>, <strong>restart both <code>agent-bootstrap</code> and <code>agent-portal</code></strong> — the version string is a constant read at process start and does not take effect without a restart.</div>
+<hr>
+<p>← <a href="02-architecture.html">Architecture and Component Contracts</a> ｜ <a href="04-portal.html">Portal Overview</a> →</p>
+<div class="pager"><a href="02-architecture.html"><span class="lbl">← Previous</span>Architecture and Component Contracts</a><a class="nxt" href="04-portal.html"><span class="lbl">Next →</span>Portal Overview</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

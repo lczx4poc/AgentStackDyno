@@ -1,0 +1,19 @@
+[Unit]
+Description=AgentStackDyno kb MCP server (streamable-http :9303)
+Documentation=contracts/knowledge.yaml
+After=network-online.target agent-pg.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Environment=KB_MCP_PORT=9303
+Environment=KB_MCP_HOST=0.0.0.0
+ExecStartPre=/opt/agentstack/knowledge/venv/bin/python /opt/agentstack/knowledge/kb_search.py --probe
+ExecStart=/opt/agentstack/knowledge/venv/bin/python /opt/agentstack/knowledge/kb_search.py --http
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

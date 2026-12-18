@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>配置参考 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/22-configuration.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it on" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 开发者参考</div>
+<h1>配置参考</h1>
+<p class="lead"><strong>模板里的尖括号都是占位符</strong>　<code>&lt;ADMIN_PASSWORD&gt;</code>、<code>&lt;PG_PASSWORD&gt;</code>、<code>&lt;INTERNAL_TOKEN&gt;</code> 等在单机装配时由脚本</p>
+<p>系统的集中配置文件是 <code>/etc/agentstack/agentstack.conf</code>（模板：<code>deploy/conf/agentstack.conf.example</code>）。 组件部署参数只改这一处，工具侧无需改动。文件为 INI 格式，共 16 节，权限应为 <code>0600</code>。</p>
+<div class="note">现场随机生成并打印到终端。<strong>不要</strong>把模板值直接带到生产环境。</div>
+<h2 id="一节点与连接">一、节点与连接</h2>
+<h3 id="ssh">[ssh]</h3>
+<p>集群内跨节点操作的凭据。</p>
+<div class="tw"><table><thead><tr><th>键</th><th>说明</th></tr></thead><tbody><tr><td><code>user</code></td><td>SSH 账号，默认 <code>root</code></td></tr><tr><td><code>pass</code></td><td>SSH 口令；多机部署建议改用密钥互信后置空</td></tr><tr><td><code>port</code></td><td>SSH 端口，默认 <code>22</code></td></tr></tbody></table></div>
+<h3 id="nodeorch--nodedata--nodesandbox--nodeobs">[node.orch] / [node.data] / [node.sandbox] / [node.obs]</h3>
+<p>四类角色的节点定义。单机部署时四节的 <code>ip</code> 全部填 <code>127.0.0.1</code>；多机时各自指向真实地址。 <strong>四类角色的节点名必须互不相同</strong>——引擎按节点名构建字典，同名会折叠、角色丢失。</p>
+<div class="tw"><table><thead><tr><th>键</th><th>说明</th></tr></thead><tbody><tr><td><code>ip</code></td><td>节点地址</td></tr><tr><td><code>role</code></td><td>角色说明（仅注释用途，不参与逻辑）</td></tr><tr><td><code>systemd</code></td><td>该节点上由 systemd 托管的单元列表</td></tr><tr><td><code>containers</code></td><td>该节点上应有的容器列表，用于健康盘点</td></tr><tr><td><code>procs</code></td><td>非 systemd 托管的进程特征（形如 <code>名称\|匹配串\|启动命令</code>）</td></tr><tr><td><code>health</code></td><td>健康探活表达式，形如 <code>名称:http://...</code>、<code>名称:exec:容器 命令</code></td></tr></tbody></table></div>
+<p><code>health</code> 是部署验收与门户健康卡的判据来源，新增组件时同步补一项，否则健康盘点会漏。</p>
+<h2 id="二账号与密钥">二、账号与密钥</h2>
+<h3 id="langfuse">[langfuse]</h3>
+<div class="tw"><table><thead><tr><th>键</th><th>说明</th></tr></thead><tbody><tr><td><code>origin</code></td><td>Langfuse 访问地址</td></tr><tr><td><code>sso_email</code></td><td>初始管理员账号</td></tr><tr><td><code>sso_password</code></td><td>管理员口令，占位符需替换</td></tr></tbody></table></div>
+<h3 id="litellm">[litellm]</h3>
+<div class="tw"><table><thead><tr><th>键</th><th>说明</th></tr></thead><tbody><tr><td><code>ui_username</code></td><td>网关管理台账号</td></tr><tr><td><code>ui_password</code></td><td>管理台口令，占位符需替换</td></tr></tbody></table></div>
+<h3 id="registry">[registry]</h3>
+<p>私有镜像仓凭据。仓库与单元文件内不得出现明文口令，运行时从本文件读取。</p>
+<div class="tw"><table><thead><tr><th>键</th><th>说明</th></tr></thead><tbody><tr><td><code>REGISTRY_USER</code></td><td>镜像仓账号</td></tr><tr><td><code>REGISTRY_PASSWORD</code></td><td>镜像仓口令</td></tr></tbody></table></div>
+<h3 id="orchestrator-中的密钥项">[orchestrator] 中的密钥项</h3>
+<div class="tw"><table><thead><tr><th>键</th><th>说明</th></tr></thead><tbody><tr><td><code>openai_api_key</code></td><td>网关调用密钥（编排器侧）</td></tr><tr><td><code>internal_token</code></td><td><code>/task</code> 与 <code>/task/stream</code> 的内部令牌，缺失即 401</td></tr><tr><td><code>langfuse_public_key</code> / <code>langfuse_secret_key</code></td><td>观测上报凭据</td></tr></tbody></table></div>
+<h2 id="三模型与推理">三、模型与推理</h2>
+<h3 id="orchestrator">[orchestrator]</h3>
+<div class="tw"><table><thead><tr><th>键</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>openai_api_base</code></td><td><code>http://localhost:4000/v1</code></td><td>指向 LiteLLM 网关，<strong>不要</strong>直连模型后端</td></tr><tr><td><code>model_name</code></td><td><code>agent-main</code></td><td>网关别名。换后端模型只改网关映射，此处不动</td></tr><tr><td><code>pg_dsn</code></td><td><code>postgresql://agent:***@127.0.0.1:5432/agentdb</code></td><td>业务库</td></tr><tr><td><code>skill_pg_dsn</code></td><td>同上（<code>host=...</code> 形式）</td><td>技能库；与 <code>pg_dsn</code> 同库不同写法</td></tr><tr><td><code>redis_url</code></td><td><code>redis://127.0.0.1:6379/0</code></td><td>会话缓存</td></tr><tr><td><code>sandbox_url</code></td><td><code>http://127.0.0.1:8100/run</code></td><td>沙箱执行入口</td></tr><tr><td><code>langfuse_host</code></td><td><code>http://127.0.0.1:3000</code></td><td>观测服务</td></tr><tr><td><code>inference_mode</code></td><td><code>real</code></td><td><code>real</code> 真实推理 / <code>mock</code> 回放；切换请走门户（有前置健康校验）</td></tr><tr><td><code>inference_mock_base</code></td><td><code>http://127.0.0.1:9301/v1</code></td><td>mock 服务地址</td></tr></tbody></table></div>
+<div class="note"><strong>别名固定是设计约束</strong> <code>model_name</code> 恒为 <code>agent-main</code>。这样换后端模型（本地 vLLM、llama-server、商用 API） 只需改网关映射，编排器代码与提示词一概不动。历史上「端点三处不同步」的故障已被别名机制根修。</div>
+<h2 id="四知识库-knowledge">四、知识库 [knowledge]</h2>
+<div class="tw"><table><thead><tr><th>键</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>min_score</code></td><td><code>0.35</code></td><td>检索命中阈值（余弦相似度）</td></tr><tr><td><code>kb_pg_dsn</code></td><td><code>postgresql://agent:***@127.0.0.1:5432/kbdb</code></td><td>向量库连接</td></tr><tr><td><code>embed_url</code></td><td><code>http://127.0.0.1:8081</code></td><td>嵌入服务（llama-server 承载 bge）</td></tr><tr><td><code>doc_formats</code></td><td><code>md,txt,pdf,docx,pptx</code></td><td>支持摄取的格式</td></tr><tr><td><code>chunk_size</code></td><td><code>500</code></td><td>分块目标长度（字符）</td></tr><tr><td><code>chunk_overlap</code></td><td><code>64</code></td><td>块间重叠</td></tr><tr><td><code>topk</code></td><td><code>5</code></td><td>默认返回条数</td></tr></tbody></table></div>
+<h2 id="五沙箱-sandbox_pool">五、沙箱 [sandbox_pool]</h2>
+<div class="tw"><table><thead><tr><th>键</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>max_containers</code></td><td><code>8</code></td><td>容器池上限，与并发用户数相关</td></tr><tr><td><code>idle_recycle_sec</code></td><td><code>900</code></td><td>空闲回收时间</td></tr><tr><td><code>cpu_cores</code></td><td><code>2</code></td><td>单容器 CPU 配额</td></tr><tr><td><code>mem_gb</code></td><td><code>2</code></td><td>单容器内存配额</td></tr><tr><td><code>pids_limit</code></td><td><code>256</code></td><td>单容器进程数上限</td></tr></tbody></table></div>
+<p>重任务类测试（<code>heavy_tasks</code>）需要足够的 CPU 配额，否则判据中的时延上限会踩线。</p>
+<h2 id="六出口管控-egress">六、出口管控 [egress]</h2>
+<p>沙箱的网络出口策略。</p>
+<div class="tw"><table><thead><tr><th>键</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>mode</code></td><td><code>open</code></td><td><code>open</code> 无代理可出网；<code>proxy</code> 沙箱网络无默认路由，仅出口代理可出公网</td></tr><tr><td><code>allow_file</code></td><td><code>/etc/agentstack/egress-allow.txt</code></td><td>域名白名单，一行一个后缀，支持子域匹配</td></tr><tr><td><code>proxy_port</code></td><td><code>3128</code></td><td>出口代理监听端口</td></tr></tbody></table></div>
+<div class="note"><strong>升级与新建的默认值不同</strong> 存量环境升级默认 <code>open</code>（保持现状，不静默打断联网任务）；新装环境由 <code>prepare_components.sh</code> 写成 <code>proxy</code>。切换是显式动作，不会自动发生。</div>
+<h2 id="七审计与安全">七、审计与安全</h2>
+<h3 id="audit">[audit]</h3>
+<div class="tw"><table><thead><tr><th>键</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>spool_dir</code></td><td><code>/var/log/agentstack/audit</code></td><td>审计日志落盘目录</td></tr><tr><td><code>retain_days</code></td><td><code>14</code></td><td>保留天数</td></tr><tr><td><code>fsync</code></td><td><code>1</code></td><td>是否每条落盘即同步</td></tr></tbody></table></div>
+<h3 id="security">[security]</h3>
+<div class="tw"><table><thead><tr><th>键</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>ssh_policy</code></td><td><code>enforce</code></td><td>SSH 运维 MCP 的策略模式</td></tr><tr><td><code>ssh_rule_packs</code></td><td><code>base,critical_paths,db</code></td><td>启用的规则包</td></tr><tr><td><code>ssh_allow_hosts</code></td><td>空</td><td>允许运维的目标主机白名单，空表示不限制</td></tr></tbody></table></div>
+<p><code>ssh_policy=enforce</code> 下，危险命令（删除关键路径、直接操作数据库等）会被拦截并要求显式确认。 详见 <a href="25-security.html">安全模型</a>。</p>
+<h2 id="八版本迁移-migrate">八、版本迁移 [migrate]</h2>
+<div class="tw"><table><thead><tr><th>键</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>dir</code></td><td><code>/opt/agentstack/migrations</code></td><td>schema 版本迁移目录，随部署载荷 <code>release/migrations</code> 落盘</td></tr></tbody></table></div>
+<h2 id="九观测端口-tracing">九、观测端口 [tracing]</h2>
+<div class="tw"><table><thead><tr><th>键</th><th>默认</th><th>说明</th></tr></thead><tbody><tr><td><code>LF_PORT</code></td><td><code>3000</code></td><td>Langfuse 前端端口，门户据此拼观测链接</td></tr></tbody></table></div>
+<h2 id="十改配置的正确姿势">十、改配置的正确姿势</h2>
+<ol>
+<li><strong>改模板不改活文件</strong>：要长期生效的改动应同时改 <code>deploy/conf/agentstack.conf.example</code>，否则下次装配会被覆盖。</li>
+<li><strong>改完重启对应服务</strong>：<code>systemctl restart agent-orchestrator</code>（编排器）、<code>agent-portal</code>（门户）、<code>agent-litellm</code>（网关）。门户重启后约 15 秒刷新端点卡片。</li>
+<li><strong>改口令走装配脚本</strong>：手工改 <code>internal_token</code> 会导致门户与编排器不一致，页面全部 401。重新装配或同步两处。</li>
+<li><strong>改完自检</strong>：<code>python3 -m engine.registry list</code> 看登记是否一致，门户「服务健康状态」看探活是否全绿。</li>
+</ol>
+<hr>
+<p>← <a href="21-cli.html">命令行参考</a> ｜ <a href="23-test-dsl.html">测试任务与判据 DSL</a> →</p>
+<div class="pager"><a href="21-cli.html"><span class="lbl">← 上一篇</span>命令行参考</a><a class="nxt" href="23-test-dsl.html"><span class="lbl">下一篇 →</span>测试任务与判据 DSL</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

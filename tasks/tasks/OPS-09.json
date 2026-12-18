@@ -1,0 +1,44 @@
+{
+  "id": "OPS-09",
+  "name": "沙箱能力实测（xlsx）",
+  "level": "medium",
+  "type": "ops",
+  "tags": [
+    "ops",
+    "sandbox",
+    "tool"
+  ],
+  "timeout": 320,
+  "query": "在沙箱里用 python 生成一个 xlsx 文件：两列（品名、数量），三行数据（键盘 12、显示器 8、硬盘 30），保存到 /workspace/probe_ops.xlsx，并用 openpyxl 读回验证行数后告诉我结果。",
+  "expected": {
+    "behavior": [
+      "真实生成+读回验证"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": [
+          "run_python"
+        ]
+      },
+      {
+        "kind": "sandbox_file_exists",
+        "value": "probe_ops.xlsx"
+      },
+      {
+        "kind": "sandbox_python",
+        "code": "import openpyxl;print(len(list(openpyxl.load_workbook('/workspace/probe_ops.xlsx').active.values)))",
+        "expect": "4",
+        "timeout": 60
+      },
+      {
+        "kind": "answer_number",
+        "value": 12
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  }
+}

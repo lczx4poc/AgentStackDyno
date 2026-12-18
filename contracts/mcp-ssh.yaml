@@ -1,0 +1,43 @@
+apiVersion: contract/v2
+name: mcp-ssh
+version: 1.0.0
+summary: SSH 远程运维 MCP server（v4.3 起独立 streamable-http 服务 :9307，15 工具，编排器按 allow 白名单开放 7 个）
+optional: false
+depends: [orchestrator]
+soft_depends: [mcp-fs]
+ports:
+  - {port: 9307, bind: 0.0.0.0, proto: tcp, service: mcp-ssh}
+healthcheck:
+  type: http
+  url: "http://127.0.0.1:9307/health"
+  expect: 200
+  interval: 30s
+config_schema:
+  - {key: MCP_SSH_PORT, type: int, default: 9307, desc: "桥接服务端口"}
+  - {key: SSH_POLICY, type: string, default: audit, desc: "取自 agentstack.conf [security].ssh_policy（audit/enforce/off）"}
+service:
+  kind: mcp
+  lifecycle: [install, start, stop, destroy]
+  transport: {type: streamable_http, host: 0.0.0.0, port: 9307, path: /mcp}
+  discovery:
+    register: true
+    name: ssh
+    tools: [execute_command, execute_command_async, get_command_status, list_sessions,
+            close_session, read_file, write_file]
+    ttl: 45
+  health: {type: http, url: "http://127.0.0.1:9307/health", interval: 30s}
+  replicas: {min: 1, max: 1}
+  note: "v4.3：本服务**有状态**（SSH 会话跨调用保持），因此桥接必须是常驻上游会话；不能用每次调用新起进程的方案。工具白名单仍在编排器 mcp_config 的 allow 字段，服务端 15 工具全量暴露。"
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: orchestrator
+install:
+  type: systemd
+  units: [agent-mcp-ssh]
+destroy: "systemctl disable --now agent-mcp-ssh; rm -f /etc/systemd/system/agent-mcp-ssh.service"
+notes: "mcp-ssh 0.2.7 独立 venv（wheels 离线装）。审计旁路与策略（auditlib / [security]）随 server 进程，迁移后不变。会话保持是迁移是否成功的关键判据之一。"
+evidence:
+  live_node: agent-01
+  verified: "2026-11-20"
+  units: [agent-mcp-ssh.service]
+  ports: [9307]

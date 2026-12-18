@@ -1,0 +1,31 @@
+apiVersion: contract/v1
+name: deploywizard
+version: 1.0.0
+summary: 部署向导前端（独立页面 + 节点×组件矩阵 + 环境重置；Portal 提供入口链接）
+optional: true
+default_from: v3.3
+depends: [orchestrator]
+soft_depends: []
+ports:
+  - {port: 8300, bind: 0.0.0.0, proto: tcp, service: wizard}
+healthcheck:
+  type: http
+  target: "http://127.0.0.1:8300/api/state"
+  interval: 30s
+config_schema:
+  - {key: WIZARD_PORT, type: int, default: 8300, desc: "向导端口"}
+  - {key: BACKEND_API, type: string, default: "http://127.0.0.1:8200/api/deploy", desc: "后端归属 Portal FastAPI（待确认事项 2）"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: orchestrator
+install:
+  type: systemd
+  note: "v3.3 重做为独立前端（静态站 + Portal /api/deploy），替换现役五步式旧向导"
+destroy: "systemctl disable --now agent-wizard; rm -rf /opt/agentstack/wizard"
+notes: "8300 归属已确认（2026-09-26）：/opt/agentstack-src/deploy_tools/deploy_server.py（旧五步式向导后端），root 运行，start_wizard.sh 手工拉起、无 systemd 单元、重启不自启。内置端口巡检（8000/4000/5432/6379/8100/3000/9090/3300/8089/8081/9100）。处置：v3.1 引擎接管时不注册纳管，v3.3 新向导上线后下线替换；其随 /opt/agentstack-src 复原包体系分发，替换时复原包需同步更新。optional=true：新向导 v3.3 落地后转为默认组件。执行端设计原则（2026-09-23 实证）：Python 标准库单文件、内网零依赖、幂等阶段、断点续跑。"
+evidence:
+  live_node: agent-01
+  verified: "2026-09-26"
+  ports: [8300]
+  process: "python3 /opt/agentstack-src/deploy_tools/deploy_server.py (root, pid 24700 @ 2026-09-26, PPID=1)"
+  note: "归属已确认：旧部署向导后端，start_wizard.sh 手工启动，无 systemd 单元"

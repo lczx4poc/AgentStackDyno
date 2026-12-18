@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>开发与扩展 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/24-development.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it on" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 开发者参考</div>
+<h1>开发与扩展</h1>
+<p class="lead"><strong>历史故障</strong>　<code>_tt_normalize</code> 曾缺 <code>answer_structure</code> 分支，导致带结构判据的题目在界面上「编辑保存即失败」，</p>
+<p>本文面向要改代码、加组件或接新工具的开发者。内容包括代码结构、四个扩展点的具体改法、 以及测试与文档的提交约定。</p>
+<h2 id="一代码结构">一、代码结构</h2>
+<div class="tw"><table><thead><tr><th>目录</th><th>职责</th><th>关键文件</th></tr></thead><tbody><tr><td><code>engine/</code></td><td>部署引擎：读契约 → 规划 placement → 分发 → 起服务 → 健康闸</td><td><code>registry.py</code>（注册中心）、<code>components/</code>（各组件安装逻辑）</td></tr><tr><td><code>contracts/</code></td><td>组件契约 YAML（20 份，含 5 份 MCP 服务契约）</td><td>每份声明依赖、产物、健康判据、端口</td></tr><tr><td><code>portal/</code></td><td>门户：总览、测试中心、配置、伸缩、帮助</td><td><code>portal_server.py</code>（单文件主体）、<code>settings_api.py</code>、<code>aigen.py</code>、<code>criteria.py</code></td></tr><tr><td><code>orchestrator/app/</code></td><td>编排器：LangGraph 图 + 工具注册</td><td><code>graph.py</code>（plan/execute/answer）、<code>main.py</code>（HTTP）、<code>mcp_config.json</code></td></tr><tr><td><code>tasks/</code></td><td>任务级测试</td><td><code>taskrun.py</code>（执行与判分）、<code>reportgen.py</code>（报告）、<code>suites/</code>、<code>tasks/</code></td></tr><tr><td><code>mock/</code></td><td>推理 mock 与夹具工具</td><td><code>recorder.py</code>、<code>sanitize.py</code>、<code>server.py</code>、<code>fixtures/</code></td></tr><tr><td><code>sandbox/</code></td><td>沙箱执行器</td><td><code>runner.py</code>、<code>Dockerfile</code></td></tr><tr><td><code>knowledge/</code></td><td>RAG</td><td><code>kb_search.py</code>、<code>kbctl.py</code></td></tr><tr><td><code>sshmcp/mcp_ssh_session/</code></td><td>SSH 运维 MCP server</td><td>独立的 Python 包</td></tr><tr><td><code>mcpbridge/</code></td><td>stdio → streamable-http 通用桥</td><td><code>mcp_http_bridge.py</code></td></tr><tr><td><code>release/</code></td><td>发行与部署工具</td><td><code>deploy_tools/wizard.py</code>、<code>conf/</code>、<code>migrations/</code></td></tr><tr><td><code>deploy/</code></td><td>装配物料</td><td><code>conf/</code>、<code>systemd/</code>、<code>requirements/</code>、<code>sql/</code></td></tr><tr><td><code>docs/</code></td><td>本目录，Markdown 单一源</td><td>—</td></tr><tr><td><code>manual/</code></td><td>网页版手册，<strong>构建产物</strong></td><td>由 <code>docs/</code> 生成，勿手改</td></tr></tbody></table></div>
+<h2 id="二扩展点一新增一个组件">二、扩展点一：新增一个组件</h2>
+<p>组件由契约描述，引擎按契约安装。加组件不需要改引擎代码。</p>
+<ol>
+<li><strong>写契约</strong> <code>contracts/&lt;name&gt;.yaml</code>：</li>
+</ol>
+<pre><code>name: mycomponent
+version: 1.0.0
+optional: false          # 是否可选组件
+service:                 # 服务化交付时的启动信息
+  port: 8500
+  health: http://127.0.0.1:8500/health
+requires: [datastore]    # 必装依赖
+artifacts:               # 安装产物落点
+  - /opt/agentstack/mycomponent</code></pre>
+<ol>
+<li><strong>提供装配脚本</strong> <code>engine/components/&lt;name&gt;.py</code>，实现 <code>install()</code> / <code>destroy()</code> 两个对称动作。</li>
+</ol>
+<ul>
+<li><code>install()</code> 每步都要做「是否已应用」判定，按<strong>内容 / 目录</strong>判，不能用「库非空 / 文件存在」这类全局口径。</li>
+<li><code>destroy()</code> 严格按 <code>install()</code> 记录的状态对称回退。</li>
+</ul>
+<ol>
+<li><strong>补给养</strong>：<code>deploy/conf/agentstack.conf.example</code> 加对应节点段与 <code>health</code> 探活项、 <code>deploy/systemd/agent-&lt;name&gt;.service</code>、<code>deploy/requirements/</code> 如需新依赖。</li>
+<li><strong>验证</strong>：<code>python3 -m engine.registry list</code> 应出现新登记；二次 <code>install</code> 应全部输出「已满足，跳过」。</li>
+</ol>
+<h2 id="三扩展点二新增一种判据">三、扩展点二：新增一种判据</h2>
+<p>判据在三个位置有定义，<strong>必须同步改</strong>，否则会出现「代码支持但界面不认」或反过来的裂缝。</p>
+<div class="tw"><table><thead><tr><th>位置</th><th>改什么</th></tr></thead><tbody><tr><td><code>tasks/taskrun.py</code></td><td>判分逻辑：<code>kind == "&lt;新判据&gt;"</code> 的分支与结果 detail</td></tr><tr><td><code>portal/portal_server.py</code></td><td><code>_TT_KINDS</code> 白名单：加入新 kind，否则题目编辑器保存时会被丢弃</td></tr><tr><td><code>portal/criteria.py</code></td><td>若希望 AI 出题/判据起草能生成它，补一条规则</td></tr></tbody></table></div>
+<div class="note">且 <code>_TT_KINDS</code> 漏了 <code>tool_used_any</code>，新建的 OR 判据会静默退化为 AND。新增判据时三处必须一起过一遍。</div>
+<p>加完后补两条测试：一条验证判分正确，一条验证编辑器往返（保存后读回，<code>kind</code> 与 <code>value</code> 不变）。</p>
+<h2 id="四扩展点三新增一个技能">四、扩展点三：新增一个技能</h2>
+<p>技能是「执行指引注入」，不是工具。技能命中后，其指引文本会拼进 plan 节点的提示词。</p>
+<ol>
+<li>在技能字典里登记：名称、触发描述、指引正文、嵌入向量。</li>
+<li>指引正文写<strong>做什么与不做什么</strong>，不要写具体工具调用序列——工具选择由模型决定。</li>
+<li>嵌入向量由 <code>embed_url</code> 指向的服务生成，更换嵌入模型后需重建全部技能向量。</li>
+<li>技能命中率是软指标，判据里只能用 <code>skill_hit</code> 且必须 <code>soft: true</code>。</li>
+</ol>
+<p>技能管理入口在门户「系统配置 → 技能管理」，支持增删改与语义相似度预览。</p>
+<h2 id="五扩展点四新增一个-mcp-工具">五、扩展点四：新增一个 MCP 工具</h2>
+<p>工具通过 MCP server 提供，编排器按 <code>mcp_config.json</code> 挂接。</p>
+<ol>
+<li><strong>写 server</strong>：实现 MCP 协议（stdio 或 streamable-http），注册工具名与入参 schema。</li>
+<li><strong>登记</strong>：<code>orchestrator/app/mcp_config.json</code> 中加一项，支持三种写法：</li>
+</ol>
+<pre><code>{
+  &quot;kb&quot;:   { &quot;service&quot;: &quot;mcp-kb&quot; },                          // 由注册中心解析地址（推荐）
+  &quot;fs&quot;:   { &quot;url&quot;: &quot;http://127.0.0.1:9304/mcp&quot; },           // 直连 HTTP
+  &quot;local&quot;:{ &quot;command&quot;: &quot;python3&quot;, &quot;args&quot;: [&quot;-m&quot;, &quot;x&quot;] }     // stdio 启动
+}</code></pre>
+<ol>
+<li><strong>写契约</strong>：<code>contracts/mcp-&lt;name&gt;.yaml</code>，带 <code>service:</code> 段，声明端口与健康判据。</li>
+<li><strong>验证</strong>：门户「系统配置 → 工具」应看到新工具；<code>/task</code> 里模型能选中它。</li>
+<li><strong>失败隔离</strong>：单个 MCP 挂接失败不会拖垮编排器，会在启动日志里留 <code>[mcp] &lt;name&gt; 挂接失败（已隔离）</code>。 这是设计行为，不是 bug——但每次出现都该查清原因。</li>
+</ol>
+<div class="note"><strong>工具命名</strong> 工具名是判据的锚点。<code>tool_used</code> 里写的是<strong>全名</strong>，改名即等于废掉所有引用它的判据。 改名前先全仓搜一遍 <code>tasks/tasks/</code>。</div>
+<h2 id="六前端改动">六、前端改动</h2>
+<p>门户是单服务内嵌页面，纯 vanilla HTML/JS，无构建步骤。</p>
+<ul>
+<li>页面模板在 <code>portal/portal_server.py</code> 内以字符串形式存在，改完重启 <code>agent-portal</code> 生效。</li>
+<li>静态资源在 <code>portal/</code> 下，按目录直接分发。</li>
+<li>改样式时注意：部分页面有 <code>data-ver</code> 属性用于缓存击穿，改版后同步更新。</li>
+</ul>
+<h2 id="七测试约定">七、测试约定</h2>
+<pre><code># 全量单元测试（unittest，无第三方测试框架依赖）
+python3 -m unittest discover -s tests/unit -p &#x27;test_*.py&#x27;
+
+# 仅某个模块
+python3 -m unittest tests.unit.test_sanitize</code></pre>
+<p>约定：</p>
+<ul>
+<li>新增功能必须带单测，<strong>测试数据里不得出现真实口令、真实内网地址</strong>。合成样例即可（如 <code>P@ss!2026</code>、<code>10.0.2.x</code>）。</li>
+<li>修 bug 时先补一条能复现的失败测试，再改代码。</li>
+<li>判据类改动要额外跑一次对应套件，确认没有把既有题目判死。</li>
+</ul>
+<h2 id="八文档构建">八、文档构建</h2>
+<p><code>docs/</code> 下的 Markdown 是唯一内容源，<code>manual/</code> 的 HTML 由构建脚本生成，<strong>不要手改 HTML</strong>。</p>
+<pre><code># 重新生成中英双语网页版手册
+python3 docs/build_manual.py
+
+# 只构建中文
+python3 docs/build_manual.py --lang zh</code></pre>
+<p>构建脚本做三件事：解析 Markdown → 套用统一版式 → 生成带侧栏导航的静态页面。 中英两棵树一一对应，页面顶部有语言切换入口。</p>
+<p>新增一章时：在 <code>docs/zh/</code> 与 <code>docs/en/</code> 各放一份同名文件，然后在 <code>docs/build_manual.py</code> 的章节表里登记，否则不会出现在导航中。</p>
+<h2 id="九提交约定">九、提交约定</h2>
+<div class="tw"><table><thead><tr><th>项</th><th>约定</th></tr></thead><tbody><tr><td>commit 标题</td><td><code>&lt;类型&gt;(&lt;范围&gt;): &lt;一句话&gt;</code>，类型取 <code>feat</code> / <code>fix</code> / <code>docs</code> / <code>chore</code> / <code>refactor</code></td></tr><tr><td>单次提交范围</td><td>一个逻辑改动一件事。判据三处同步属同一件事，可合并提交</td></tr><tr><td>提交前</td><td>跑单测；改到判据的跑一次对应套件</td></tr><tr><td>禁止</td><td>不要提交 <code>__pycache__</code>、<code>.pyc</code>、运行时目录（<code>portal/</code>、<code>deploy_jobs/</code>、<code>wizard_state/</code>）、真实凭据</td></tr></tbody></table></div>
+<hr>
+<p>← <a href="23-test-dsl.html">测试任务与判据 DSL</a> ｜ <a href="25-security.html">安全模型</a> →</p>
+<div class="pager"><a href="23-test-dsl.html"><span class="lbl">← 上一篇</span>测试任务与判据 DSL</a><a class="nxt" href="25-security.html"><span class="lbl">下一篇 →</span>安全模型</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

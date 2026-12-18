@@ -1,0 +1,46 @@
+apiVersion: contract/v2
+name: mcp-fs
+version: 2.0.0
+summary: 文件系统 MCP server（v4.3 起独立 streamable-http 服务 :9304，14 工具；fs/pg/fetch/ssh 四件 MCP 的安装归属组件）
+optional: false
+depends: [sharedstore, orchestrator]
+planned_depends: [sharedstore]
+soft_depends: []
+ports:
+  - {port: 9304, bind: 0.0.0.0, proto: tcp, service: mcp-fs}
+healthcheck:
+  type: http
+  url: "http://127.0.0.1:9304/health"
+  expect: 200
+  interval: 30s
+config_schema:
+  - {key: FS_ROOT, type: string, default: /opt/agentstack/workspace, desc: "工作区根目录（白名单根；多机下需共享存储统一）"}
+  - {key: MCP_FS_PORT, type: int, default: 9304, desc: "桥接服务端口（v4.3 起不再随编排器进程树）"}
+service:
+  kind: mcp
+  lifecycle: [install, start, stop, destroy]
+  transport: {type: streamable_http, host: 0.0.0.0, port: 9304, path: /mcp}
+  discovery:
+    register: true
+    name: fs
+    tools: [read_file, read_text_file, read_multiple_files, write_file, edit_file,
+            create_directory, list_directory, list_directory_with_sizes, directory_tree,
+            move_file, search_files, get_file_info, list_allowed_directories, read_media_file]
+    ttl: 45
+  health: {type: http, url: "http://127.0.0.1:9304/health", interval: 30s}
+  replicas: {min: 1, max: 1}
+  note: "v4.3：官方 @modelcontextprotocol/server-filesystem 只实现 stdio，故前面加 mcpbridge（stdio→streamable-http），工具名/schema 与直连一致。本组件同时负责 pg / fetch / ssh 三件的单元安装（同进程树时代的口径延续）。"
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: orchestrator
+install:
+  type: systemd
+  units: [agent-mcp-fs]
+  path: /opt/agentstack/mcpbridge（桥接）+ /opt/node20（npm 全局 server）
+destroy: "systemctl disable --now agent-mcp-fs; rm -f /etc/systemd/system/agent-mcp-fs.service; rm -rf /opt/agentstack/mcpbridge"
+notes: "FS_ROOT 多机漂移是 v3.1 NFS 动机之一。node 软链缺失曾静默降级（v2.5 已修）。v4.3 起编排器 mcp_config 只记服务名 fs（注册中心解析，兜底 http://127.0.0.1:9304/mcp）。"
+evidence:
+  live_node: agent-01
+  verified: "2026-11-20"
+  units: [agent-mcp-fs.service]
+  ports: [9304]

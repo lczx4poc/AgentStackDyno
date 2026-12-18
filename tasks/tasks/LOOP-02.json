@@ -1,0 +1,27 @@
+{
+  "id": "LOOP-02",
+  "name": "单位换算",
+  "level": "light",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "direct"
+  ],
+  "query": "把 3.75 小时换算成分钟，只回答数字。",
+  "timeout": 120,
+  "expected": {
+    "behavior": [
+      "直接回答"
+    ],
+    "judge": [
+      {
+        "kind": "answer_contains",
+        "value": "225"
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "LOOP-01",
+  "name": "算术直答",
+  "level": "light",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "direct"
+  ],
+  "query": "计算 128 乘以 375 等于多少？只回答数字。",
+  "timeout": 120,
+  "expected": {
+    "behavior": [
+      "直接回答，不调工具"
+    ],
+    "judge": [
+      {
+        "kind": "answer_contains",
+        "value": "48,000"
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  }
+}

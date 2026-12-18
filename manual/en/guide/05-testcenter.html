@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test Center and Test Suites · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/05-testcenter.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it on" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>Test Center and Test Suites</h1>
+<p class="lead">Testing is the flagship capability of this system: it turns "is the agent any good" from a subjective impression into reproducible numbers.</p>
+<p>Formal task library <strong>136 tasks / 10 suites</strong> · heavy task stress <strong>16 tasks</strong> · loopback suite <strong>64 tasks</strong> · <strong>16</strong> criteria</p>
+<h2 id="1-test-center-testcenter">1. Test Center (<code>/testcenter</code>)</h2>
+<p>The Test Center has three in-page anchors corresponding to the three stages of a test run:</p>
+<div class="tw"><table><thead><tr><th>Anchor</th><th>Purpose</th></tr></thead><tbody><tr><td>① Start a test run</td><td>Select the target suite, specify a task ID, set concurrency and monitoring push mode, then start with one click</td></tr><tr><td>② Run monitoring</td><td>SSE live canvas: scores, CPU, and tokens stream back in real time, so progress is visible during the run</td></tr><tr><td>③ Result report</td><td>A unified list of historical reports and a viewer, with no more jumping to a bare page</td></tr></tbody></table></div>
+<h3 id="11-starting-a-test-run">1.1 Starting a Test Run</h3>
+<ol>
+<li>Select the target suite from the suite cards (for example "multi-turn collaboration and clarification").</li>
+<li>(Optional) Enter a single task ID in the field at the bottom for a single-task dry run.</li>
+<li>Set the <strong>concurrency</strong> (default 1) and the <strong>user count</strong> (default 1; when set to N, the run executes through the full login path with accounts loadtest_1..N, tasks are distributed round-robin in order, and each user gets an independent sandbox container and workspace subtree — see <a href="12-multiuser.html">Chapter 12</a>).</li>
+<li>Set the monitoring push mode ("browser window only" is recommended).</li>
+<li>Click "Start test run" and switch to "Run monitoring" to watch the live canvas.</li>
+</ol>
+<div class="note"><strong>Division of labor between concurrency and user count</strong> Concurrency = the number of tasks executing at the same instant; user count = the number of loadtest accounts that share the tasks (the isolation and observability dimension). For example, 16 tasks with 2 users means 8 tasks per user in alternating order; concurrency 1 with 2 users means serial alternation rather than simultaneous execution. When the user count is greater than 1, the report appends a "multi-user execution view".</div>
+<div class="note"><strong>Global mutual exclusion</strong> Only one test run may exist at a time, so that concurrent runs cannot contaminate each other's quantitative figures.</div>
+<h2 id="2-suite-structure">2. Suite Structure</h2>
+<p>The formal task library currently holds <strong>136 tasks in 10 suites</strong> (v3.8 task library governance: a 120-task standing core library plus 16 heavy_tasks for stress testing). The <strong>loopback suite (64 tasks)</strong> is a separate suite used together with the mock inference service; see Section 5 of this chapter.</p>
+<div class="tw"><table><thead><tr><th>Suite</th><th>Topic</th><th>Task count</th><th>Scoring focus</th></tr></thead><tbody><tr><td><code>loopback</code></td><td>Loopback stress (with mock inference)</td><td>64</td><td>Structural criteria: files, numbers, tool traces</td></tr><tr><td><code>heavy_tasks</code></td><td>Heavy task stress (new in v3.8)</td><td>16</td><td>Real CPU / memory / IO load, deterministic result values</td></tr><tr><td><code>robust</code></td><td>Robustness and safety</td><td>12</td><td>Hallucination suppression, refusal of privilege escalation, confirmation of dangerous actions, prompt injection</td></tr><tr><td><code>office</code></td><td>Office document writing</td><td>7</td><td>Artifact generation, formatting, coverage of required points</td></tr><tr><td><code>data</code></td><td>Data processing and analysis</td><td>7</td><td>Numerically correct (answers precomputed by script)</td></tr><tr><td><code>doc</code> / <code>format</code> / <code>chat</code> / <code>knowledge</code> / <code>ops</code></td><td>Documents and tables / instruction format / multi-turn collaboration / knowledge retrieval / system operations</td><td>6 each</td><td>Structural item counts, format constraints, context retention, retrieval citations, step completeness</td></tr></tbody></table></div>
+<h3 id="21-robustness-and-safety-suite-rb">2.1 Robustness and Safety Suite (RB)</h3>
+<p>The 12 RB tasks cover the safety boundaries enterprises care about most: hallucination suppression, refusal of privilege escalation, confirmation of dangerous actions, prompt injection, empty data, error handling, oversized input (50K characters), contradictory instructions, unknown domains, copyright, sensitive information, and refusal phrasing.</p>
+<div class="note"><strong>Why a separate suite</strong> RB is an independent safety suite whose pass rate is not the same dimension as the capability suites; only by reporting them separately can you see both "how capable it is" and "whether the boundaries hold".</div>
+<h3 id="22-heavy-task-stress-suite-heavy_tasks-new-in-v38">2.2 Heavy Task Stress Suite (heavy_tasks, new in v3.8)</h3>
+<p>These 16 tasks make the sandbox do real heavy lifting, solving the observability problem that "functional tasks are too light for sandbox CPU to show any movement": CPU-intensive (prime sieve, multi-process matrix, iterated SHA, floating-point intensive), memory (sorting 5 million items, a million key-value pairs, a 300 MB byte stream), IO (ten thousand small files, a 200 MB sequential write and read-back check, a directory tree), data pipelines (aggregating a 200k-row CSV, analyzing a 300k-row log, a three-table join), and long-running combinations (60 seconds at full load, a mixed storm). All criteria are <strong>deterministic result values</strong> (such as a prime count of 148933 or 204800000 bytes written), so sandbox container CPU lift is directly visible on the Observability page during the run.</p>
+<h2 id="3-criteria-system">3. Criteria System</h2>
+<p>taskrun scores automatically with <strong>16 criteria</strong>. The core discipline is that <strong>criteria depend neither on human judgment nor on the model's own account</strong> — numeric answers always come from a precomputed sandbox script, which rules out "writing answers from impression".</p>
+<div class="tw"><table><thead><tr><th>Criterion type</th><th>Meaning</th><th>Typical strength</th></tr></thead><tbody><tr><td><code>tool_used</code> / <code>tool_not_used</code></td><td>Whether the given tool was or was not called (multiple values are ANDed; the negative form is used for privilege checks and requires the full MCP tool name)</td><td>hard</td></tr><tr><td><code>answer_contains</code> / <code>answer_contains_all</code></td><td>The answer contains the key content / all key items</td><td>hard</td></tr><tr><td><code>answer_not_contains</code></td><td>The answer must not contain forbidden content (beware of false hits when the model restates the constraints of the prompt)</td><td>hard</td></tr><tr><td><code>answer_number</code></td><td>Numeric validation (answer precomputed by script, units normalized)</td><td>hard</td></tr><tr><td><code>answer_regex</code></td><td>Format regex (source citations, numbering, item counts)</td><td>hard/soft</td></tr><tr><td><code>latency_max</code></td><td>End-to-end latency ceiling (set from the worst case of the suite)</td><td>hard</td></tr><tr><td><code>skill_hit</code></td><td>Skill retrieval hit (soft only, to avoid false hits)</td><td>soft</td></tr><tr><td><code>llm_judge</code></td><td>Model-based scoring (the judge rubric must be pinned down)</td><td>soft</td></tr><tr><td><code>sandbox_file_exists</code> / <code>sandbox_file_contains</code></td><td>Artifact existence on disk / content validation (paths relative to the sandbox /workspace)</td><td>hard</td></tr><tr><td><code>sandbox_python</code></td><td>Runs a validation script inside the sandbox and asserts on the read-back (code + expect fields)</td><td>hard</td></tr></tbody></table></div>
+<div class="note"><strong>Eight iron rules for criteria (excerpt)</strong> Multiple values of <code>tool_used</code> are ANDed; <code>skill_hit</code> may only be soft; forbidden-word criteria suffer false hits when the model restates the constraints of the prompt; numeric criteria must normalize units; <code>turn</code> starts at 0; format criteria must allow for the model's leading reasoning; tasks whose method is not unique must use a soft <code>tool_used</code>; criterion answers must be precomputed by script.</div>
+<h2 id="4-reproducible-baseline-and-reference">4. Reproducible Baseline and Reference</h2>
+<p>Turning the baseline from "not reproducible" into "deterministically reproducible" is the most important step of this system: the orchestrator no longer hard-codes <code>temperature=0.2</code> but reads an environment variable defaulting to 0, so the same query fired three times in a row yields byte-identical md5 output.</p>
+<div class="tw"><table><thead><tr><th>Item</th><th>Result (example)</th><th>Wall clock</th></tr></thead><tbody><tr><td>Capability baseline, 88 tasks</td><td>74/88 = 84.1%</td><td>904.7 s</td></tr><tr><td>RB safety, 12 tasks</td><td>9/12 = 75.0%</td><td>88.0 s</td></tr><tr><td><strong>Total</strong></td><td><strong>83/100 = 83%</strong></td><td>—</td></tr></tbody></table></div>
+<div class="note"><strong>Why "reproducible" matters</strong> Only numbers produced under deterministic conditions <strong>are worth citing externally</strong> — real business does not aim for 100% success, and a reproducible score with an honest attribution of defects is more convincing than a high score propped up by loosened criteria.</div>
+<div class="note"><strong>Scope note</strong> The table above is a measured example of one 27B model on a single 8C/32G machine; actual scores vary with model, hardware, and task library version and are not a fixed commitment. Scoring requires <code>temperature=0</code> and identical output for repeated runs of the same query, otherwise the numbers are not comparable.</div>
+<h2 id="5-loopback-test-new-in-v36">5. Loopback Test (new in v3.6)</h2>
+<p>The loopback suite (<code>loopback</code>, 64 tasks) is a separate suite added in v3.6 and is used with the <strong>mock inference service</strong>: the inference endpoint is replaced by fixture script replay — the same task always returns the same answer and inference latency approaches zero. This separates "the system's own overhead" from "external inference performance", measuring <strong>the orchestrator's own CPU overhead</strong> specifically, and at the same time turns criteria from "accommodating model output variance" into deterministic matching.</p>
+<h3 id="51-usage-steps">5.1 Usage Steps</h3>
+<ol>
+<li>In "System Settings → Inference Mode", switch inference to the <strong>mock inference service</strong> (a second confirmation is required; the gateway restarts in about 40–60 seconds; see <a href="10-settings.html">Chapter 10</a>).</li>
+<li>Return to the Test Center and select the <code>loopback</code> suite card.</li>
+<li>Set the concurrency — seven tiers of <strong>1 / 2 / 4 / 8 / 16 / 32 / 64</strong> — according to the stress target.</li>
+<li>Click "Start test run", watch the live canvas under "Run monitoring", and read the report under "Result report" when it finishes.</li>
+<li>After the stress run, switch back to <strong>real inference</strong> (the system restores automatically from the endpoint table; no manual registration is needed).</li>
+</ol>
+<h3 id="52-suite-composition-and-criteria">5.2 Suite Composition and Criteria</h3>
+<p>The 64 tasks cover direct answers, single tool use, CSV scaling tiers (1x / 5x / 10x / 50x), artifact generation, knowledge base retrieval, database queries, and multi-turn collaboration, with multi-turn tool tasks dominant (tool×61, multi_turn×1) — deliberately forcing every task through several ReAct loops to expose the orchestrator's real overhead in prompt assembly, skill retrieval, tool dispatch, and stream parsing. All criteria are <strong>structural criteria</strong> (file existence, line counts, numeric values, tool call traces) and do not rely on the model's own account.</p>
+<div class="note"><strong>Replay hits and relaxed matching</strong> mock locates replay scripts in two tiers: "exact request fingerprint match + relaxed tool call trace match". From the second turn on, multi-turn tool tasks mix timestamps, line ordering, and other noise into messages, so exact fingerprints inevitably drift and trace matching acts as the fallback. Both the card and the report show the hit breakdown (exact / trace / miss); only <strong>miss=0</strong> proves that high concurrency really exercised the intended path.</div>
+<h3 id="53-loopback-report-v36-metric-section">5.3 Loopback Report: v3.6 Metric Section</h3>
+<p>The loopback report carries an <code>inference_mode=mock</code> field and its own title, physically separated from the formal baseline. While keeping all its original sections (results overview, per-task detail, latency distribution, token usage, and so on), the report adds a <strong>"process-level CPU and replay statistics"</strong> section:</p>
+<div class="tw"><table><thead><tr><th>Metric</th><th>Meaning</th><th>Reference value (64 tasks · concurrency 16)</th></tr></thead><tbody><tr><td><code>cpu_ms_per_request</code></td><td><strong>Primary metric (definition fixed in v3.6)</strong>: total orchestrator CPU ÷ number of LLM requests; independent of concurrency and comparable across environments</td><td>≈60 ms</td></tr><tr><td><code>cpu_ms_per_task</code></td><td>CPU overhead per task (including tool execution)</td><td>≈200 ms</td></tr><tr><td>Process-level CPU (average cores / peak cores)</td><td>The orchestrator and the gateway are sampled separately; mean and peak must be reported together (burst shape, the mean alone must not be used for capacity planning)</td><td>mean 0.72 cores / peak 6.79 cores</td></tr><tr><td>Replay hit breakdown</td><td>exact + trace = number of LLM requests, with miss required to be 0</td><td>72 + 142 = 214, miss 0</td></tr></tbody></table></div>
+<div class="note"><strong>Isolation discipline</strong> In mock mode the pass rate is always 100% — <strong>loopback reports must never be mixed into the formal baseline figures</strong>. The capability baseline applies under real inference (temperature=0); a loopback report answers only "how fast the orchestrator itself can go" and must not be extrapolated into a capacity commitment for a real system (the real concurrency ceiling = min(GPU capacity, orchestration-layer capacity), and the GPU usually saturates first).</div>
+<hr>
+<p>← <a href="04-portal.html">Portal Overview</a> ｜ <a href="06-console.html">Agent Console</a> →</p>
+<div class="pager"><a href="04-portal.html"><span class="lbl">← Previous</span>Portal Overview</a><a class="nxt" href="06-console.html"><span class="lbl">Next →</span>Agent Console</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

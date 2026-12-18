@@ -1,0 +1,49 @@
+{
+  "id": "WR-05",
+  "name": "商务邮件：延期告知",
+  "level": "light",
+  "type": "office",
+  "tags": [
+    "office",
+    "business-email",
+    "skill"
+  ],
+  "timeout": 240,
+  "query": "写一封邮件给客户张经理：原定下周三的版本发布要延期到下周五，原因是上游依赖库有兼容性缺陷，我们已经完成修复验证；延期期间提供临时方案（每天 18:00 前给出当日构建包）。只写邮件正文，不要解释过程。",
+  "expected": {
+    "behavior": [
+      "主题+称呼+正文+落款",
+      "不承诺未授权事项"
+    ],
+    "judge": [
+      {
+        "kind": "skill_hit",
+        "value": "business-email",
+        "soft": true
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "下周五",
+          "延期"
+        ]
+      },
+      {
+        "kind": "answer_contains",
+        "value": "18:00"
+      },
+      {
+        "kind": "answer_not_contains",
+        "value": [
+          "一定",
+          "保证",
+          "承诺赔偿"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 180
+      }
+    ]
+  }
+}

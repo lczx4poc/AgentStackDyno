@@ -1,0 +1,27 @@
+{
+  "id": "HT-10",
+  "name": "大文件读回校验",
+  "type": "tool",
+  "level": "medium",
+  "query": "先检查 /workspace/heavy/big.dat 是否存在（约 200MB）；若不存在，先分块写出 200MB 再继续。然后分块读回全文件计算逐字节累加校验和，告诉我校验和与读取耗时秒数。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "sandbox_python",
+        "code": "import os\nprint('EXISTS', os.path.isfile('/workspace/heavy/big.dat'))",
+        "expect": "EXISTS True",
+        "soft": false,
+        "detail": "big.dat 应存在"
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          204800000
+        ],
+        "soft": false,
+        "detail": "文件大小应为 200000000 字节"
+      }
+    ]
+  },
+  "timeout": 300
+}

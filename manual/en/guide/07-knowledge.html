@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Knowledge Base · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/07-knowledge.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it on" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>Knowledge Base</h1>
+<p class="lead">The knowledge base is the most common first scenario when deploying a private agent in an enterprise: answering from the company's own documents and citing traceable sources.</p>
+<p>Component name <strong>knowledge</strong> · Form <strong>optional component</strong> · Vector store <strong>pgvector HNSW</strong></p>
+<h2 id="1-positioning-and-optional-semantics">1. Positioning and Optional Semantics</h2>
+<p>The knowledge base joins the system as an <strong>optional component</strong> (contract flag <code>optional: true</code>) and is not deployed by default. It has two forms that are mutually exclusive, so they never conflict:</p>
+<div class="tw"><table><thead><tr><th>Form</th><th>Activation condition</th><th>Behavior of retrieval tasks</th></tr></thead><tbody><tr><td>Lightweight</td><td>knowledge not installed</td><td>Runs on the L4 skill layer (bge + pgvector retrieval injection); behavior is unchanged from a system without the component</td></tr><tr><td>True RAG</td><td>knowledge installed</td><td>The model calls <code>kb_search</code> on its own; question answering over enterprise documents with source citations</td></tr></tbody></table></div>
+<div class="note"><strong>Zero-cost uninstall</strong> Uninstalling the knowledge base requires no change to any task definition — the two forms switch automatically based on whether the component is present.</div>
+<h2 id="2-rag-pipeline">2. RAG Pipeline</h2>
+<p>The pipeline has a write side and a read side. Both reuse the same embedding service and the same vector store, so <strong>no new infrastructure is added</strong>:</p>
+<p>Parse → chunk → embed → store (write side)</p>
+<p>Embed query → similarity search → threshold filter → return with sources (read side)</p>
+<h3 id="21-parsing-layer-five-formats">2.1 Parsing Layer: Five Formats</h3>
+<div class="tw"><table><thead><tr><th>Format</th><th>Parser</th><th>Structural signal</th><th>Chunk metadata</th></tr></thead><tbody><tr><td>md</td><td>Built-in line-by-line parser</td><td>Heading levels, code blocks, tables</td><td>heading section path</td></tr><tr><td>txt</td><td>Built-in blank-line splitter</td><td>Paragraph boundaries</td><td>—</td></tr><tr><td>pdf</td><td>pypdf (text layer)</td><td>Text per page</td><td>page number</td></tr><tr><td>docx</td><td>python-docx</td><td>Heading style levels</td><td>heading level</td></tr><tr><td>pptx</td><td>python-pptx</td><td>One chunk per slide</td><td>slide number + title</td></tr></tbody></table></div>
+<div class="note"><strong>Initial scope</strong> PDF parsing covers the text layer only (scanned files need OCR, which the first release does not promise); text inside images embedded in docx / pptx is not parsed; xlsx is not supported yet.</div>
+<h3 id="22-chunking-layer-heading-aware-greedy-chunking">2.2 Chunking Layer: Heading-Aware Greedy Chunking</h3>
+<ul>
+<li><strong>Heading-aware</strong>: md / docx files are split along heading levels and each chunk carries its section path; each pptx slide is one chunk.</li>
+<li><strong>500-character window with 64-character overlap</strong>: bge-small-zh is capped at 512 tokens, one Chinese character is roughly one token, and the remainder is headroom for the system.</li>
+<li><strong>Character counting instead of tiktoken</strong>: GPT vocabularies misrepresent Chinese, so character counts are more stable on Chinese corpora.</li>
+<li>All parameters can be overridden in the <code>[knowledge]</code> section of <code>agentstack.conf</code>; after a change, run <code>kbctl rebuild</code> to force a full re-ingest.</li>
+</ul>
+<h3 id="23-embedding-and-retrieval">2.3 Embedding and Retrieval</h3>
+<div class="tw"><table><thead><tr><th>Item</th><th>Implementation</th></tr></thead><tbody><tr><td>Embedding</td><td>bge-small-zh-v1.5 (512 dimensions), llama-server <code>/v1/embeddings</code>, CPU only</td></tr><tr><td>Vector store</td><td>pgvector 0.8.6 with an HNSW index (m=16, ef_construction=64, cosine)</td></tr><tr><td>Similarity</td><td>Cosine distance; the returned score is <code>1 - distance</code></td></tr><tr><td>Threshold filter</td><td><code>min_score=0.35</code> (adjustable); results below the threshold return an explicit "not found" so the model cannot fabricate an answer</td></tr><tr><td>Return format</td><td>content + source_path + title + chunk_index + meta</td></tr></tbody></table></div>
+<div class="note"><strong>How the threshold was chosen</strong> The value comes from measured separation: relevant queries score <strong>0.53~0.68</strong>, unrelated questions drop to <strong>0.25~0.28</strong>, and 0.35 falls between the two bands, which separates them cleanly.</div>
+<h2 id="3-portal-knowledge-page-kb">3. Portal Knowledge Page (<code>/kb</code>)</h2>
+<div class="tw"><table><thead><tr><th>Feature</th><th>Description</th></tr></thead><tbody><tr><td>Semantic search test</td><td>Enter a question and matched chunks come back immediately: relevance bar, source (path / title / chunk# / page / section), full-text preview</td></tr><tr><td>Document list</td><td>Every ingested document: chunk count / sha8 / ingest time / path, with delete by path (guarded to the corpus/ directory)</td></tr><tr><td>Upload and ingest</td><td>Multi-file upload (limited to the five formats); server-side sha256 makes ingest idempotent — re-uploading the same file is reported as skipped</td></tr></tbody></table></div>
+<p>The page is backed by four APIs (<code>/api/kb/list|search|ingest|delete</code>), all of which run <code>kbctl</code> as a subprocess and share exactly the same code path as the CLI.</p>
+<h2 id="4-command-line-kbctl">4. Command Line: kbctl</h2>
+<pre><code>V=/opt/agentstack/knowledge/venv/bin/python
+K=/opt/agentstack/knowledge/kbctl.py
+
+$V $K ingest /opt/agentstack/knowledge/corpus/ --recursive   # ingest a directory (sha-idempotent)
+$V $K ingest /path/to/document.pdf                           # ingest a single file
+$V $K list                                                   # ledger listing
+$V $K search &quot;what are deployctl&#x27;s core principles&quot; -k 3     # semantic search
+$V $K delete /opt/agentstack/knowledge/corpus/old-doc.md     # delete (cascades chunks)
+$V $K rebuild                                                # force re-ingest of every ledger document</code></pre>
+<div class="tw"><table><thead><tr><th>Command</th><th>Purpose</th><th>Notes</th></tr></thead><tbody><tr><td><code>ingest</code></td><td>Ingest a file or directory</td><td>Skips automatically when sha256 is unchanged (idempotent); on change, deletes the old chunks and re-inserts</td></tr><tr><td><code>delete</code></td><td>Delete a document by path</td><td>Cascades to chunks; the ledger entry disappears with them</td></tr><tr><td><code>rebuild</code></td><td>Force a full re-ingest</td><td>Ignores the sha skip — needed to refresh everything after a parser, chunker, or model upgrade</td></tr><tr><td><code>search</code></td><td>Semantic search</td><td><code>-k</code> sets the number of results; <code>--json</code> for programmatic consumption</td></tr></tbody></table></div>
+<h2 id="5-data-model">5. Data Model</h2>
+<p>The knowledge base uses a separate database, <code>kbdb</code>, isolated at the same level as the business database agentdb so the destroy boundary stays clean:</p>
+<pre><code>CREATE TABLE documents (          -- document ledger (idempotency anchor)
+  doc_id BIGSERIAL PRIMARY KEY,
+  source_path TEXT UNIQUE NOT NULL,
+  sha256 CHAR(64) NOT NULL,       -- content fingerprint (change detection)
+  title TEXT, chunk_count INT, ingest_ts TIMESTAMPTZ
+);
+CREATE TABLE chunks (             -- vector chunks (cascade delete)
+  chunk_id BIGSERIAL PRIMARY KEY,
+  doc_id BIGINT REFERENCES documents(doc_id) ON DELETE CASCADE,
+  chunk_index INT, content TEXT,
+  embedding vector(512), meta JSONB
+);
+CREATE INDEX idx_chunks_hnsw ON chunks
+  USING hnsw (embedding vector_cosine_ops) WITH (m=16, ef_construction=64);</code></pre>
+<h2 id="6-rag-in-the-orchestration-path">6. RAG in the Orchestration Path</h2>
+<p>Once the knowledge base is installed, the model in the orchestration path <strong>decides for itself</strong> when to call <code>kb_search</code> — a natural-language question is all it takes:</p>
+<pre><code>curl -s -X POST http://&lt;orchestrator-host&gt;:8000/task -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;query&quot;:&quot;According to the knowledge base, what are the four core principles of deployctl? Cite the knowledge base sources.&quot;,&quot;user_id&quot;:&quot;kb_demo_001&quot;}&#x27;</code></pre>
+<p>Criteria conventions for custom RAG tasks: the query states "query the knowledge base" or "according to the knowledge base" explicitly to steer retrieval; the criteria must include <code>tool_used: mcp_kb*</code>; on environments where the knowledge base is not installed, the task goes on the skip list.</p>
+<hr>
+<p>← <a href="06-console.html">Agent Console</a> ｜ <a href="08-observability.html">Observability</a> →</p>
+<div class="pager"><a href="06-console.html"><span class="lbl">← Previous</span>Agent Console</a><a class="nxt" href="08-observability.html"><span class="lbl">Next →</span>Observability</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

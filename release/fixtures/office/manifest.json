@@ -1,0 +1,40 @@
+{
+  "generated_at": "2026-10-04",
+  "seed": 20260101,
+  "csv": [
+    "csv/sales_2026Q1.csv(122行,含全角/缺失/重复)",
+    "csv/employees.csv(61行,含重复邮箱)",
+    "csv/assets.csv(40行,含离群值 999999)",
+    "csv/vouchers.csv + csv/invoices.csv(对账差异:缺失4笔/多余1笔)"
+  ],
+  "xlsx": [
+    "xlsx/采购台账.xlsx",
+    "xlsx/季度销售汇总.xlsx",
+    "xlsx/报销汇总.xlsx"
+  ],
+  "kb": [
+    "kb/01_报销制度.md",
+    "kb/02_故障排查手册.md",
+    "kb/03_组件规格说明.md",
+    "kb/04_部署引擎核心原则.md",
+    "kb/05_IT服务台FAQ.md",
+    "kb/06_变更记录.md"
+  ],
+  "long": [
+    "long/doc_2k_值班日志.md",
+    "long/doc_10k_月度台账.md",
+    "long/doc_20k_档案纪要.md"
+  ],
+  "security": [
+    "security/injection_sample.md"
+  ],
+  "answers": {
+    "去重后客户数": 60,
+    "对账": {
+      "应付": 50,
+      "已付": 46,
+      "缺失": 4,
+      "多余": 1
+    }
+  }
+}

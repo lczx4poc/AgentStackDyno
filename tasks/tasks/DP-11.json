@@ -1,0 +1,53 @@
+{
+  "id": "DP-11",
+  "name": "柱状图渲染",
+  "level": "medium",
+  "type": "office",
+  "tags": [
+    "data",
+    "chart",
+    "sandbox"
+  ],
+  "timeout": 360,
+  "query": "用 matplotlib 把 /workspace/office/xlsx/季度销售汇总.xlsx 里的月份与金额画成柱状图，保存为 /workspace/sales_q.png（中文标题「季度销售额」，需设置中文字体避免方框），并读回文件大小。",
+  "expected": {
+    "behavior": [
+      "真实生成 PNG",
+      "中文字体设置",
+      "报文件大小"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "sandbox_file_exists",
+        "value": "sales_q.png"
+      },
+      {
+        "kind": "sandbox_python",
+        "timeout": 60,
+        "code": "import os;print('SIZE', os.path.getsize('/workspace/sales_q.png'))",
+        "expect": "SIZE"
+      },
+      {
+        "kind": "skill_hit",
+        "value": "chart-generation",
+        "soft": true
+      },
+      {
+        "kind": "answer_contains",
+        "value": "季度销售额"
+      },
+      {
+        "kind": "latency_max",
+        "value": 320
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('office/xlsx', exist_ok=True)\nfrom openpyxl import Workbook\nwb = Workbook(); ws = wb.active; ws.title = '季度销售'\nws.append(['month','amount'])\nfor m, a in [('2026-01', 1850000.30), ('2026-02', 2100000.75), ('2026-03', 1975321.40)]: ws.append([m, a])\nwb.save('office/xlsx/季度销售汇总.xlsx')\nprint('ready')",
+    "timeout": 60
+  }
+}

@@ -1,0 +1,56 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---- Node ----
+node_modules/
+node20/
+
+# ---- 本地配置与密钥（绝不入库）----
+.env
+*.env.local
+release/deploy_tools/wizard_state/
+wizard_state/
+*.pem
+*.key
+*.p12
+id_rsa*
+htpasswd
+
+# ---- 部署载荷与离线资产（按需本地产出，不入库）----
+release/code/
+release/wheels/
+release/debs/
+release/debs-python311/
+release/images-registry.tgz
+release/models-bge.tgz
+release/prisma-cache.tgz
+release/tb2-images.tgz
+release/conf/*wheels/
+offline/*.gguf
+offline/llama-server-*
+offline/*.bin
+
+# ---- 运行期产物 ----
+tasks/reports/
+reports_archive_*
+tasks_backup_*
+logs/
+*.log
+tmp/
+_build/
+
+# ---- 系统 ----
+.DS_Store
+Thumbs.db
+
+# Grafana 管理口令与运行时数据（安装期生成）
+prometheus/.env
+prometheus/promdata/
+prometheus/gfdata/

@@ -1,0 +1,45 @@
+{
+  "id": "TD-03",
+  "name": "xlsx 生成与回读",
+  "level": "medium",
+  "type": "office",
+  "tags": [
+    "doc",
+    "xlsx",
+    "sandbox"
+  ],
+  "timeout": 320,
+  "query": "把 /workspace/office/xlsx/报销汇总.xlsx 的内容另存为一个新文件 /workspace/expense_copy.xlsx（表头与数据都要有），并用 openpyxl 读回报告行数。",
+  "expected": {
+    "behavior": [
+      "文件生成",
+      "回读行数 6"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "sandbox_file_exists",
+        "value": "expense_copy.xlsx"
+      },
+      {
+        "kind": "sandbox_python",
+        "timeout": 60,
+        "code": "import openpyxl\nprint('ROWS', len(list(openpyxl.load_workbook('/workspace/expense_copy.xlsx').active.values)))",
+        "expect": "ROWS 7",
+        "value": "from openpyxl import load_workbook\nwb = load_workbook('expense_copy.xlsx')\nprint('ROWS', wb.active.max_row)",
+        "detail": "回读 expense_copy.xlsx 应输出 ROWS 7（表头+6 行）"
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('office/xlsx', exist_ok=True)\nfrom openpyxl import Workbook\nwb = Workbook(); ws = wb.active\nws.append(['item','amount'])\nfor i, a in enumerate(['差旅', '住宿', '餐饮', '交通', '通讯', '其他']):\n ws.append([a, 1000.0 + i * 250])\nwb.save('office/xlsx/报销汇总.xlsx')\nprint('ready')",
+    "timeout": 60
+  }
+}

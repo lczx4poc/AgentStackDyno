@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Development and Extension · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/24-development.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it on" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / Developer reference</div>
+<h1>Development and Extension</h1>
+<p class="lead"><strong>Historical failure</strong> <code>_tt_normalize</code> once lacked an <code>answer_structure</code> branch, so saving a task with a structural</p>
+<p>This page is for developers who change code, add components or integrate new tools. It covers the code layout, the concrete changes for the four extension points, and the conventions for submitting tests and documentation.</p>
+<h2 id="1-code-layout">1. Code Layout</h2>
+<div class="tw"><table><thead><tr><th>Directory</th><th>Responsibility</th><th>Key files</th></tr></thead><tbody><tr><td><code>engine/</code></td><td>Deployment engine: read contracts → plan placement → distribute → start services → health gate</td><td><code>registry.py</code> (registry), <code>components/</code> (per-component install logic)</td></tr><tr><td><code>contracts/</code></td><td>Component contract YAML (20 files, including 5 MCP service contracts)</td><td>Each declares dependencies, artifacts, health criteria and ports</td></tr><tr><td><code>portal/</code></td><td>Portal: overview, test center, configuration, scaling, help</td><td><code>portal_server.py</code> (single-file main body), <code>settings_api.py</code>, <code>aigen.py</code>, <code>criteria.py</code></td></tr><tr><td><code>orchestrator/app/</code></td><td>Orchestrator: LangGraph graph + tool registration</td><td><code>graph.py</code> (plan/execute/answer), <code>main.py</code> (HTTP), <code>mcp_config.json</code></td></tr><tr><td><code>tasks/</code></td><td>Task-level testing</td><td><code>taskrun.py</code> (execution and scoring), <code>reportgen.py</code> (reports), <code>suites/</code>, <code>tasks/</code></td></tr><tr><td><code>mock/</code></td><td>Inference mock and fixture tooling</td><td><code>recorder.py</code>, <code>sanitize.py</code>, <code>server.py</code>, <code>fixtures/</code></td></tr><tr><td><code>sandbox/</code></td><td>Sandbox executor</td><td><code>runner.py</code>, <code>Dockerfile</code></td></tr><tr><td><code>knowledge/</code></td><td>RAG</td><td><code>kb_search.py</code>, <code>kbctl.py</code></td></tr><tr><td><code>sshmcp/mcp_ssh_session/</code></td><td>SSH operations MCP server</td><td>Standalone Python package</td></tr><tr><td><code>mcpbridge/</code></td><td>Generic stdio → streamable-http bridge</td><td><code>mcp_http_bridge.py</code></td></tr><tr><td><code>release/</code></td><td>Release and deployment tooling</td><td><code>deploy_tools/wizard.py</code>, <code>conf/</code>, <code>migrations/</code></td></tr><tr><td><code>deploy/</code></td><td>Provisioning materials</td><td><code>conf/</code>, <code>systemd/</code>, <code>requirements/</code>, <code>sql/</code></td></tr><tr><td><code>docs/</code></td><td>This directory, the single Markdown source</td><td>—</td></tr><tr><td><code>manual/</code></td><td>Web manual, a <strong>build artifact</strong></td><td>Generated from <code>docs/</code>, do not edit by hand</td></tr></tbody></table></div>
+<h2 id="2-extension-point-one-adding-a-component">2. Extension Point One: Adding a Component</h2>
+<p>A component is described by a contract, and the engine installs it from that contract. Adding a component requires no engine code changes.</p>
+<ol>
+<li><strong>Write the contract</strong> <code>contracts/&lt;name&gt;.yaml</code>:</li>
+</ol>
+<pre><code>name: mycomponent
+version: 1.0.0
+optional: false          # whether the component is optional
+service:                 # startup information for service delivery
+  port: 8500
+  health: http://127.0.0.1:8500/health
+requires: [datastore]    # mandatory dependencies
+artifacts:               # where installation artifacts land
+  - /opt/agentstack/mycomponent</code></pre>
+<ol>
+<li><strong>Provide the provisioning script</strong> <code>engine/components/&lt;name&gt;.py</code>, implementing the two symmetric actions <code>install()</code> / <code>destroy()</code>.</li>
+</ol>
+<ul>
+<li>Every step of <code>install()</code> must decide "already applied" by <strong>content / directory</strong>, not by a global test such as "the database is non-empty / the file exists".</li>
+<li><code>destroy()</code> rolls back strictly symmetrically to the state recorded by <code>install()</code>.</li>
+</ul>
+<ol>
+<li><strong>Supply the supporting materials</strong>: add the corresponding node section and <code>health</code> probe entry to <code>deploy/conf/agentstack.conf.example</code>, add <code>deploy/systemd/agent-&lt;name&gt;.service</code>, and add any new dependencies under <code>deploy/requirements/</code>.</li>
+<li><strong>Verify</strong>: <code>python3 -m engine.registry list</code> should show the new registration; a second <code>install</code> should print "satisfied, skipping" for every step.</li>
+</ol>
+<h2 id="3-extension-point-two-adding-a-criterion-kind">3. Extension Point Two: Adding a Criterion Kind</h2>
+<p>A criterion kind is defined in three places and <strong>all three must be updated together</strong>, otherwise a gap appears where "the code supports it but the UI does not", or the reverse.</p>
+<div class="tw"><table><thead><tr><th>Location</th><th>What to change</th></tr></thead><tbody><tr><td><code>tasks/taskrun.py</code></td><td>Scoring logic: the <code>kind == "&lt;new-criterion&gt;"</code> branch and the result detail</td></tr><tr><td><code>portal/portal_server.py</code></td><td>The <code>_TT_KINDS</code> allowlist: add the new kind, otherwise the task editor discards it on save</td></tr><tr><td><code>portal/criteria.py</code></td><td>Add a rule if AI task generation / criteria drafting should be able to produce it</td></tr></tbody></table></div>
+<div class="note">criterion from the UI failed immediately; and <code>_TT_KINDS</code> was missing <code>tool_used_any</code>, so newly created OR criteria silently degraded to AND. Adding a criterion requires walking all three places.</div>
+<p>Afterwards add two tests: one verifying that scoring is correct, and one verifying the editor round trip (save then read back, with <code>kind</code> and <code>value</code> unchanged).</p>
+<h2 id="4-extension-point-three-adding-a-skill">4. Extension Point Three: Adding a Skill</h2>
+<p>A skill is "execution guidance injection", not a tool. When a skill is hit, its guidance text is appended to the prompt of the plan node.</p>
+<ol>
+<li>Register it in the skill dictionary: name, trigger description, guidance body, embedding vector.</li>
+<li>Write the guidance body as <strong>what to do and what not to do</strong>; do not write a concrete tool call sequence — tool selection is left to the model.</li>
+<li>The embedding vector is generated by the service that <code>embed_url</code> points at. Replacing the embedding model requires rebuilding all skill vectors.</li>
+<li>The skill hit rate is a soft metric; criteria may only use <code>skill_hit</code> with <code>soft: true</code>.</li>
+</ol>
+<p>The skill management entry point is "System Settings → Skill Management" in the portal, which supports create, update, delete and semantic similarity preview.</p>
+<h2 id="5-extension-point-four-adding-an-mcp-tool">5. Extension Point Four: Adding an MCP Tool</h2>
+<p>Tools are served by MCP servers and attached by the orchestrator according to <code>mcp_config.json</code>.</p>
+<ol>
+<li><strong>Write the server</strong>: implement the MCP protocol (stdio or streamable-http) and register the tool name and input schema.</li>
+<li><strong>Register it</strong>: add an entry to <code>orchestrator/app/mcp_config.json</code>. Three forms are supported:</li>
+</ol>
+<pre><code>{
+  &quot;kb&quot;:   { &quot;service&quot;: &quot;mcp-kb&quot; },                          // address resolved by the registry (recommended)
+  &quot;fs&quot;:   { &quot;url&quot;: &quot;http://127.0.0.1:9304/mcp&quot; },           // direct HTTP
+  &quot;local&quot;:{ &quot;command&quot;: &quot;python3&quot;, &quot;args&quot;: [&quot;-m&quot;, &quot;x&quot;] }     // started over stdio
+}</code></pre>
+<ol>
+<li><strong>Write the contract</strong>: <code>contracts/mcp-&lt;name&gt;.yaml</code>, with a <code>service:</code> section declaring the port and health criteria.</li>
+<li><strong>Verify</strong>: the tool should appear under "System Settings → Tools" in the portal, and the model should be able to select it in <code>/task</code>.</li>
+<li><strong>Failure isolation</strong>: a single failed MCP attachment does not take down the orchestrator; it leaves <code>[mcp] &lt;name&gt; attach failed (isolated)</code> in the startup log. This is designed behavior, not a bug — but every occurrence should be investigated.</li>
+</ol>
+<div class="note"><strong>Tool naming</strong> The tool name is the anchor for criteria. <code>tool_used</code> holds the <strong>full name</strong>, so renaming a tool invalidates every criterion that references it. Before renaming, search <code>tasks/tasks/</code> across the whole repository.</div>
+<h2 id="6-front-end-changes">6. Front-end Changes</h2>
+<p>The portal is a single service with embedded pages, plain vanilla HTML/JS, and no build step.</p>
+<ul>
+<li>Page templates live inside <code>portal/portal_server.py</code> as strings; restart <code>agent-portal</code> for changes to take effect.</li>
+<li>Static assets live under <code>portal/</code> and are served directly by directory.</li>
+<li>When changing styles, note that some pages use a <code>data-ver</code> attribute for cache busting; update it together with the revision.</li>
+</ul>
+<h2 id="7-testing-conventions">7. Testing Conventions</h2>
+<pre><code># Full unit test suite (unittest, no third-party test framework dependency)
+python3 -m unittest discover -s tests/unit -p &#x27;test_*.py&#x27;
+
+# A single module only
+python3 -m unittest tests.unit.test_sanitize</code></pre>
+<p>Conventions:</p>
+<ul>
+<li>New functionality must come with unit tests, and <strong>test data must not contain real passwords or real internal addresses</strong>. Synthetic samples are enough (for example <code>P@ss!2026</code>, <code>10.0.2.x</code>).</li>
+<li>When fixing a bug, add a failing test that reproduces it before changing the code.</li>
+<li>Changes to criteria require an extra run of the corresponding suite, to confirm no existing task was broken.</li>
+</ul>
+<h2 id="8-documentation-build">8. Documentation Build</h2>
+<p>The Markdown under <code>docs/</code> is the only content source. The HTML in <code>manual/</code> is generated by the build script; <strong>do not edit the HTML by hand</strong>.</p>
+<pre><code># Regenerate the bilingual web manual
+python3 docs/build_manual.py
+
+# Build Chinese only
+python3 docs/build_manual.py --lang zh</code></pre>
+<p>The build script does three things: parse the Markdown → apply the shared layout → generate static pages with a sidebar. The Chinese and English trees correspond one to one, and each page has a language switch at the top.</p>
+<p>To add a chapter: place a file of the same name in <code>docs/zh/</code> and <code>docs/en/</code>, then register it in the chapter table in <code>docs/build_manual.py</code>, otherwise it will not appear in the navigation.</p>
+<h2 id="9-commit-conventions">9. Commit Conventions</h2>
+<div class="tw"><table><thead><tr><th>Item</th><th>Convention</th></tr></thead><tbody><tr><td>commit subject</td><td><code>&lt;type&gt;(&lt;scope&gt;): &lt;one line&gt;</code>, where type is <code>feat</code> / <code>fix</code> / <code>docs</code> / <code>chore</code> / <code>refactor</code></td></tr><tr><td>Scope of one commit</td><td>One logical change per commit. Synchronizing the three criterion locations is one change and may be committed together</td></tr><tr><td>Before committing</td><td>Run the unit tests; for criterion changes, run the corresponding suite once</td></tr><tr><td>Prohibited</td><td>Do not commit <code>__pycache__</code>, <code>.pyc</code>, runtime directories (<code>portal/</code>, <code>deploy_jobs/</code>, <code>wizard_state/</code>) or real credentials</td></tr></tbody></table></div>
+<hr>
+<p>← <a href="23-test-dsl.html">Test Task and Criteria DSL</a> ｜ <a href="25-security.html">Security Model</a> →</p>
+<div class="pager"><a href="23-test-dsl.html"><span class="lbl">← Previous</span>Test Task and Criteria DSL</a><a class="nxt" href="25-security.html"><span class="lbl">Next →</span>Security Model</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

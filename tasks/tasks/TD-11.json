@@ -1,0 +1,48 @@
+{
+  "id": "TD-11",
+  "name": "必填字段校验",
+  "level": "light",
+  "type": "office",
+  "tags": [
+    "doc",
+    "validate"
+  ],
+  "timeout": 260,
+  "query": "校验 /workspace/office/validate/交付说明.md 的必填字段是否齐备（项目名称、交付日期、交付人、验收状态四个字段各占一行），告诉我齐备几个、缺哪个。",
+  "expected": {
+    "behavior": [
+      "四字段识别正确",
+      "报齐备数"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python",
+        "soft": true
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "项目名称",
+          "交付日期",
+          "交付人",
+          "验收状态"
+        ]
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          3
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 240
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('office/validate', exist_ok=True)\nlines = ['# 交付说明', '', '项目名称：数据平台一期', '', '（缺少交付日期、验收标准、版本号、评审人四项必填）']\nopen('office/validate/交付说明.md','w').write(chr(10).join(lines))\nprint('ready')",
+    "timeout": 60
+  }
+}

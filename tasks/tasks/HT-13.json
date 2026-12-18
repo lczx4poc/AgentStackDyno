@@ -1,0 +1,31 @@
+{
+  "id": "HT-13",
+  "name": "大日志错误率分析",
+  "type": "tool",
+  "level": "heavy",
+  "query": "读取 /workspace/heavy/data/app.log（模拟应用日志，约 30 万行），统计 ERROR / WARN / INFO 各自的行数与 ERROR 的占比，把三个数字告诉我。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "sandbox_python",
+        "code": "import json\nc = json.load(open('/workspace/heavy/data/log_stat.json'))\nprint('STAT', c['total'])",
+        "expect": "STAT 300000",
+        "soft": false,
+        "detail": "日志总行数应为 300000"
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          300000
+        ],
+        "soft": false,
+        "detail": "回答需含数值 [300000]"
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os, json, random\nos.makedirs('heavy/data', exist_ok=True)\nrandom.seed(7)\nlv = ['INFO']*270000 + ['WARN']*20000 + ['ERROR']*10000\nrandom.shuffle(lv)\nwith open('heavy/data/app.log','w') as f:\n    for i, l in enumerate(lv):\n        f.write('%s 2026-10-17 svc-%d request_id=%d processed\\n' % (l, i%20, i))\njson.dump({'total': 300000}, open('heavy/data/log_stat.json','w'))\nprint('ready')",
+    "timeout": 300
+  },
+  "timeout": 300
+}

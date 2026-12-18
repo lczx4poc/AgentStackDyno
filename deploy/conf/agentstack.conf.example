@@ -1,0 +1,153 @@
+# ============================================================
+# AgentStackDyno 多机集中配置（v2.5 组件参数化）
+# 修改组件部署时只改本文件，工具无需改动
+# ============================================================
+
+[ssh]
+user = root
+pass = change_me_ssh_password
+port = 22
+
+[node.orch]
+ip = 127.0.0.1
+role = 编排 / LLM网关 / 嵌入 / 门户
+systemd = agent-embedding, agent-litellm, agent-orchestrator, agent-portal
+containers = node-exporter, cadvisor
+procs =
+health = litellm:http://127.0.0.1:4000/health/liveliness, orchestrator:http://127.0.0.1:8000/docs, embedding:http://127.0.0.1:8081/health
+
+[node.data]
+ip = 127.0.0.1
+role = 数据层（PostgreSQL / Redis）
+systemd =
+containers = agent-pg, agent-redis, node-exporter, cadvisor
+procs =
+health = pg:exec:agent-pg pg_isready -U agent, redis:exec:agent-redis redis-cli ping
+
+[node.sandbox]
+ip = 127.0.0.1
+role = 沙箱（代码执行）
+systemd =
+containers = sandbox-1, node-exporter, cadvisor
+procs = sandbox-runner|uvicorn runner:app|cd /opt/agentstack/sandbox && nohup venv/bin/uvicorn runner:app --host 0.0.0.0 --port 8100 >> /opt/agentstack/logs/sandbox-runner.log 2>&1 &
+health = sandbox-runner:http://127.0.0.1:8100/docs
+
+[node.obs]
+ip = 127.0.0.1
+role = 观测（Langfuse/Prom/Grafana）/ 压测
+systemd =
+containers = langfuse-langfuse-web-1, langfuse-langfuse-worker-1, langfuse-postgres-1, langfuse-clickhouse-1, langfuse-minio-1, langfuse-redis-1, prometheus, grafana, node-exporter, cadvisor
+procs = locust|locust -f locustfile.py|cd /opt/agentstack/locust && nohup venv/bin/locust -f locustfile.py --host http://127.0.0.1:8000 --web-port 8089 >> /opt/agentstack/logs/locust-web.log 2>&1 &
+health = langfuse:http://127.0.0.1:3000/api/public/health, prometheus:http://127.0.0.1:9090/-/healthy, grafana:http://127.0.0.1:3300/api/health
+
+[langfuse]
+origin = http://127.0.0.1:3000
+sso_email = admin@agentstack.local
+sso_password = <ADMIN_PASSWORD>
+
+[litellm]
+ui_username = admin
+ui_password = <ADMIN_PASSWORD>
+
+[registry]
+REGISTRY_USER = agentstack
+REGISTRY_PASSWORD = <REGISTRY_PASSWORD>
+
+[knowledge]
+min_score = 0.35
+kb_pg_dsn = postgresql://agent:<PG_PASSWORD>@127.0.0.1:5432/kbdb
+embed_url = http://127.0.0.1:8081
+doc_formats = md,txt,pdf,docx,pptx
+chunk_size = 500
+chunk_overlap = 64
+topk = 5
+
+[orchestrator]
+openai_api_base = http://localhost:4000/v1
+openai_api_key = <OPENAI_KEY>
+model_name = agent-main
+pg_dsn = postgresql://agent:<PG_PASSWORD>@127.0.0.1:5432/agentdb
+redis_url = redis://127.0.0.1:6379/0
+sandbox_url = http://127.0.0.1:8100/run
+langfuse_public_key = pk-lf-<PROJECT_PUBLIC_KEY>
+langfuse_secret_key = <OPENAI_KEY>
+langfuse_host = http://127.0.0.1:3000
+skill_pg_dsn = host=127.0.0.1 port=5432 dbname=agentdb user=agent password=<PG_PASSWORD>
+internal_token = <INTERNAL_TOKEN>
+
+inference_mode = real
+inference_mock_base = http://127.0.0.1:9301/v1
+[tracing]
+LF_PORT = 3000
+
+[sandbox_pool]
+max_containers = 8
+idle_recycle_sec = 900
+cpu_cores = 2
+mem_gb = 2
+pids_limit = 256
+
+[audit]
+# 执行审计本地 spool（sshmcp 写，agent-audit-shipper.timer 每 30s 汇聚到 PG）
+spool_dir = /var/log/agentstack/audit
+# 已全部投递且超过该天数的 spool 文件由 shipper --prune 清理
+retain_days = 14
+# 每条审计写完是否 fsync。SSH 运维频率低，默认开（掉电不丢证据）；
+# egress 这类高频通道接入后可按需改 0。
+fsync = 1
+
+[security]
+# SSH 执行策略。整段缺失时按 audit 处理——存量环境升级
+# 不该在第一天就被误杀。新装由 prepare_components.sh 写成 enforce。
+#
+#   enforce  命中规则即拒绝，返回 "Dangerous command blocked" 并记审计
+#   audit    不拒绝，只记审计（payload 带 flagged=true），用来先看误杀
+#   off      完全关闭判定（启动时打警告）；审计仍然记录
+#
+# 上线建议：先 enforce 跑 3~7 天，观察 journal 与
+#   select * from ops_audit where channel='ssh' and decision='block';
+# 若有正常运维被挡，加白名单 / 裁剪规则包，而不是直接改 off。
+ssh_policy = enforce
+
+# 规则包，逗号分隔：
+#   base            基础破坏面（删根、dd 写块设备、mkfs、fork bomb、
+#                   关机、清防火墙、删账号/改 root 密码、chmod -R 777 /、
+#                   重定向覆盖 /etc 与 /boot 下文件）
+#   critical_paths  关键路径（/etc /boot /var/lib/pgsql /opt/agentstack 的写、
+#                   删除与 shred；find -delete；读 /etc/shadow 与私钥）。
+#                   注意 /opt/agentstack/workspace 与 /opt/agentstack/logs
+#                   是任务工作目录，已豁免可写。
+#   db              仅当命令里出现 psql/mysql/sqlite3 时生效：DROP/TRUNCATE/
+#                   无 WHERE 的 DELETE/ALTER SYSTEM/pg_terminate_backend
+ssh_rule_packs = base,critical_paths,db
+
+# SSH 目标白名单（CIDR，逗号分隔）。留空 = 不限制。
+# 配了就 fail-closed：主机名解析不出 IP 同样拒绝
+# （否则"按 IP 封禁"会被一个指向任意 IP 的域名绕过）。
+ssh_allow_hosts =
+
+# 灰度阶段（分阶段落地，见设计 12.1）。发布包默认 B，升级脚本对存量环境写 A。
+#   A（观测期）  A 级配置缺失只告警（置 health=fail），进程仍启动；
+#                SSH/出口策略用 audit；轮转只提供 plan——先收集误杀，不打断存量环境
+#   B（强制期）  A 级缺失拒绝启动（退出码 78）；SSH 升 enforce
+rollout_phase = B
+
+
+[egress]
+# 沙箱出口管控。存量环境升级默认 open（保持现状，不静默打断联网任务）。
+# 新装环境由 prepare_components.sh 写成 proxy。
+#
+#   open   无代理、网络可出网（现状，升级默认）
+#   proxy  沙箱网络 --internal 无默认路由，仅 agent-egress 双网卡可出公网，
+#          并由本文件同目录的 egress-allow.txt 做域名白名单；容器注入 HTTP_PROXY
+# 切换是显式动作：agentstack-ctl config set egress mode proxy（或门户「系统配置→出口白名单」）。
+mode = open
+# 白名单文件，一行一个域名后缀，支持通配子域（*.pypi.org 用 pypi.org 即可匹配子域）。
+allow_file = /etc/agentstack/egress-allow.txt
+# 出口代理监听端口（agent-egress 容器）
+proxy_port = 3128
+
+[migrate]
+# schema 版本迁移目录。随部署载荷 release/migrations 落盘。
+dir = /opt/agentstack/migrations
+

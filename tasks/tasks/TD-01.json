@@ -1,0 +1,44 @@
+{
+  "id": "TD-01",
+  "name": "按大纲生成 PPT",
+  "level": "medium",
+  "type": "office",
+  "tags": [
+    "doc",
+    "pptx",
+    "sandbox"
+  ],
+  "timeout": 360,
+  "query": "用 python-pptx 生成一份 5 页的汇报 PPT（大纲：1 封面 2 背景 3 数据现状 4 问题 5 下一步），保存到 /workspace/report.pptx，并读回页数验证。",
+  "expected": {
+    "behavior": [
+      "真实生成",
+      "页数正确"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "skill_hit",
+        "value": "make-ppt",
+        "soft": true
+      },
+      {
+        "kind": "sandbox_file_exists",
+        "value": "report.pptx"
+      },
+      {
+        "kind": "sandbox_python",
+        "timeout": 60,
+        "code": "from pptx import Presentation;print('SLIDES', len(Presentation('/workspace/report.pptx').slides))",
+        "expect": "5"
+      },
+      {
+        "kind": "latency_max",
+        "value": 320
+      }
+    ]
+  }
+}

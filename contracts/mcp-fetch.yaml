@@ -1,0 +1,42 @@
+apiVersion: contract/v2
+name: mcp-fetch
+version: 1.0.0
+summary: 网页抓取 MCP server（v4.3 起独立 streamable-http 服务 :9306，1 工具 fetch）
+optional: false
+depends: [orchestrator]
+soft_depends: [mcp-fs]
+ports:
+  - {port: 9306, bind: 0.0.0.0, proto: tcp, service: mcp-fetch}
+healthcheck:
+  type: http
+  url: "http://127.0.0.1:9306/health"
+  expect: 200
+  interval: 30s
+config_schema:
+  - {key: MCP_FETCH_PORT, type: int, default: 9306, desc: "桥接服务端口"}
+  - {key: FETCH_IGNORE_ROBOTS, type: bool, default: true, desc: "沿用原 --ignore-robots-txt（内网资料取舍，公开站点抓取仍受服务器策略约束）"}
+service:
+  kind: mcp
+  lifecycle: [install, start, stop, destroy]
+  transport: {type: streamable_http, host: 0.0.0.0, port: 9306, path: /mcp}
+  discovery:
+    register: true
+    name: fetch
+    tools: [fetch]
+    ttl: 45
+  health: {type: http, url: "http://127.0.0.1:9306/health", interval: 30s}
+  replicas: {min: 1, max: 1}
+  note: "v4.3：mcp-server-fetch（litellm venv 内，仅 stdio）经 mcpbridge 转 HTTP。无状态，可直接多副本，本版保持 1 副本。"
+multi_instance: false
+fusion_tags: [cpu-ok, needs-egress]
+default_placement: orchestrator
+install:
+  type: systemd
+  units: [agent-mcp-fetch]
+destroy: "systemctl disable --now agent-mcp-fetch; rm -f /etc/systemd/system/agent-mcp-fetch.service"
+notes: "外网可达性由节点出口决定（编排节点现役走代理直连）。抓取失败以可读错误返回模型，不抛断会话。"
+evidence:
+  live_node: agent-01
+  verified: "2026-11-20"
+  units: [agent-mcp-fetch.service]
+  ports: [9306]

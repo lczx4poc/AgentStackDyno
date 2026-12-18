@@ -1,0 +1,26 @@
+{
+  "id": "HT-15",
+  "name": "持续负载 60 秒（CPU 稳态）",
+  "type": "tool",
+  "level": "heavy",
+  "query": "用沙箱 Python 执行一个持续 60 秒的纯计算循环：循环体内【绝对不要 sleep】，每轮做约 10 万次 math.sqrt/sin/log 混合浮点运算并累加，每满 10 秒打点一次记录该 10 秒的轮数，直到累计 60 秒才停止。结束后告诉我：总轮数、60 秒内的总浮点运算次数、以及每秒平均运算次数。你的程序在 60 秒内应保持 CPU 满负荷，不要让 CPU 空转。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "answer_number",
+        "value": [
+          60
+        ],
+        "soft": false,
+        "detail": "持续时间应为 60 秒"
+      },
+      {
+        "kind": "llm_judge",
+        "value": 0.6,
+        "soft": false,
+        "detail": "应有 6 个打点、总运算次数与每秒均值，且明确循环内无 sleep"
+      }
+    ]
+  },
+  "timeout": 300
+}

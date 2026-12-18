@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Console · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/06-console.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it on" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>Agent Console</h1>
+<p class="lead">The Agent Console (<code>/console</code>) is where business users interact with the agent directly, and it is the live demonstration of the entire orchestration chain.</p>
+<h2 id="1-interface-layout">1. Interface Layout</h2>
+<p>The console page uses a three-column layout:</p>
+<div class="tw"><table><thead><tr><th>Area</th><th>Contents</th></tr></thead><tbody><tr><td>Left column · Session list</td><td>"Agent Workbench" title, new session button, history of sessions</td></tr><tr><td>Center column · Conversation</td><td>Message stream plus an input box at the bottom (Enter sends, Shift+Enter inserts a newline)</td></tr><tr><td>Right column · Side panel (two tabs)</td><td>"Knowledge base retrieval" and "Artifact downloads": search the knowledge base without leaving the conversation; generated files are listed in real time and can be downloaded with one click</td></tr></tbody></table></div>
+<h2 id="2-starting-a-conversation">2. Starting a Conversation</h2>
+<ol>
+<li>Enter a task in the input box at the bottom, for example: <em>"Compute exactly what 173 times 891 is, using python"</em>.</li>
+<li>Press Enter to send (Shift+Enter inserts a newline).</li>
+<li>The agent goes through planning → tool calls → answer generation, and the answer reflects the tool results.</li>
+</ol>
+<div class="note"><strong>It decides which tool to use on its own</strong> There is no need to name a tool. The orchestrator plans autonomously from the task: arithmetic goes to python in the sandbox, research goes to knowledge base retrieval, and file access goes to the file system tools.</div>
+<h2 id="3-highlight-execution-flow-and-performance-layout-visualization">3. Highlight: Execution Flow and Performance Layout Visualization</h2>
+<p>The Agent Console is not a black-box question-and-answer box — skill retrieval, model decisions, and tool calls are visible in every turn, and a <strong>session execution layout diagram</strong> with latency and resource usage analysis is generated at the top. This screen shows at a glance how the agent actually runs and where the overhead goes.</p>
+<div class="tw"><table><thead><tr><th>Visualization</th><th>Contents</th></tr></thead><tbody><tr><td><strong>Execution step bar</strong></td><td>Each turn shows "Execution (N steps, click to expand)", listing skill retrieval hits, model decisions, and tool executions as three kinds of cards, each with its latency and execution target; expanding shows the model's reasoning and each tool's arguments and results</td></tr><tr><td><strong>Session execution layout (flow diagram)</strong></td><td>A per-turn node diagram at the top of the conversation area (plan → execute → answer) with latency labeled directly on the nodes, details on hover, and the ability to switch between past turns</td></tr><tr><td><strong>Performance cards</strong></td><td>Two cards side by side below the diagram: <code>orchestrator · CPU</code> (peak / mean / peak memory) and <code>LLM tokens (Langfuse)</code> (total / input / output); below them, a processing-time comparison bar that breaks the chain down by latency share</td></tr></tbody></table></div>
+<div class="note"><strong>Consistent with the loopback measurement</strong> This diagram is the visual form of the v3.6 primary metric (CPU ms/request): "waiting for inference" dominates and "orchestration overhead" is a rounding error. When discussing hardware choices it shows directly that GPU inference capacity is the anchor of capacity planning, while the CPU side can be estimated with the extrapolation formula from the loopback test.</div>
+<h2 id="4-orchestration-chain-of-a-task">4. Orchestration Chain of a Task</h2>
+<p>Each conversation follows a fixed ReAct loop in the orchestration layer:</p>
+<p>plan → execute tools → (more loops when needed) → answer</p>
+<div class="tw"><table><thead><tr><th>Stage</th><th>What it does</th></tr></thead><tbody><tr><td>plan</td><td>Understand the task, break it into steps, decide which tools to call</td></tr><tr><td>execute</td><td>Call tools as planned (sandbox execution / retrieval / file read-write / database queries)</td></tr><tr><td>answer</td><td>Aggregate tool results and produce the final answer (with source citations when retrieval was involved)</td></tr></tbody></table></div>
+<h2 id="5-multi-turn-conversation">5. Multi-Turn Conversation</h2>
+<p>Session history is kept in the browser (session memory); within a session the agent sees the preceding turns and supports reference resolution and constraint retention.</p>
+<div class="note"><strong>Multi-turn support was the key fix in v3.5</strong> In earlier versions the second turn had "no idea the first turn existed", which was a functional defect. After the v3.5 fix the second turn can refer to constraints from the first, and the <code>multi_turn_constraint</code> criterion plus a 20-turn retention baseline were added.</div>
+<h2 id="6-knowledge-base-retrieval-side-panel">6. Knowledge Base Retrieval Side Panel</h2>
+<p>The right column of the console embeds a knowledge base retrieval panel for ad hoc verification during a conversation:</p>
+<ul>
+<li>Entering keywords immediately returns matching knowledge chunks (relevance, source, full-text preview).</li>
+<li>Results can be copied with one click and pasted into the conversation as additional context.</li>
+<li>The panel is injected by the Portal layer and does not intrude into ChatUI internals, so ChatUI upgrades are unaffected.</li>
+</ul>
+<h2 id="7-artifact-downloads">7. Artifact Downloads</h2>
+<p>When a task produces files (such as docx or reports), the artifact panel lists them and allows download. Artifacts actually live on the sandbox node and the Portal retrieves them across nodes (on a single-machine deployment it uses the local path and skips ssh).</p>
+<div class="note"><strong>The artifact panel is resizable</strong> The side panel width can be dragged between 240 and 720 px, and a double click restores the default width; the width is remembered in localStorage. Artifact rows use a two-line grid with the file name on its own first line, so the name is not squeezed to zero width and lost in narrow layouts.</div>
+<h2 id="8-api-notes">8. API Notes</h2>
+<p>The console calls the orchestrator's unified task endpoint behind the scenes, which also makes scripted use straightforward:</p>
+<pre><code>curl -s -X POST http://&lt;orchestrator-host&gt;:8000/task \
+  -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;query&quot;:&quot;Compute exactly what 173 times 891 is, using python&quot;,&quot;user_id&quot;:&quot;demo_001&quot;}&#x27;</code></pre>
+<p>The console footer lists the endpoint, the chain, and the observability address (for example <code>POST /task</code>, <code>plan → tool registry (5 tools) → answer</code>, <code>Langfuse 3000</code>) for cross-checking during troubleshooting.</p>
+<hr>
+<p>← <a href="05-testcenter.html">Test Center and Test Suites</a> ｜ <a href="07-knowledge.html">Knowledge Base</a> →</p>
+<div class="pager"><a href="05-testcenter.html"><span class="lbl">← Previous</span>Test Center and Test Suites</a><a class="nxt" href="07-knowledge.html"><span class="lbl">Next →</span>Knowledge Base</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

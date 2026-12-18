@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>System Settings · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/10-settings.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it on" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>System Settings</h1>
+<p class="lead">System settings are split by function into three separate pages, reachable from second-level sidebar entries since v3.8: <code>/settings</code> (model access, portal service maintenance, host credentials, and inference mode, in four stacked cards), <code>/skills</code> (skill management), and <code>/users</code> (user management, admin). The goal is to complete the entire configuration flow in the browser UI with zero SSH.</p>
+<p><strong>4 cards + 2 pages</strong> · Model switching <strong>takes effect live</strong> · Inference mode <strong>requires second confirmation</strong></p>
+<h2 id="1-page-overview">1. Page Overview</h2>
+<p>System settings consist of four configuration cards and two separate pages, each saved and validated independently:</p>
+<div class="tw"><table><thead><tr><th>Card / page</th><th>Location</th><th>Content</th><th>How it takes effect</th></tr></thead><tbody><tr><td><strong>Model Access</strong></td><td><code>/settings</code></td><td>Register / edit / delete backend model endpoints; select the default model</td><td>Applied live by LiteLLM on save (no restart)</td></tr><tr><td><strong>Portal Service Maintenance</strong> (new in v3.8)</td><td><code>/settings</code></td><td>One-click restart of the portal web service (admin)</td><td>Restarts in the background after a second confirmation; the page recovers automatically in about 10 seconds</td></tr><tr><td><strong>Host Credentials</strong></td><td><code>/settings</code></td><td>Host account registration for remote SSH operations</td><td>Takes effect immediately on save</td></tr><tr><td><strong>Inference Mode</strong></td><td><code>/settings</code></td><td>Switch between real inference and mock inference (new in v3.6)</td><td>Switching restarts the gateway for about 40–60 seconds</td></tr><tr><td><strong>Skill Management</strong> (separate page)</td><td><code>/skills</code></td><td>Create, read, update, and delete entries in the L4 skill layer</td><td>Takes effect immediately on save</td></tr><tr><td><strong>User Management</strong> (separate page, admin)</td><td><code>/users</code></td><td>User account and role management (new in v3.7)</td><td>Takes effect immediately on save</td></tr></tbody></table></div>
+<div class="note"><strong>Why restart the portal</strong> The node list and architecture topology on the overview page are injected from cluster.json <strong>when the portal starts</strong> — after scaling the cluster or changing the topology, this button provides a one-click restart to refresh the display (since v3.8 the scaling pipeline also restarts the portal automatically; this button remains as a manual fallback).</div>
+<h2 id="2-model-access">2. Model Access</h2>
+<p>The Model Access card answers which model actually sits behind the orchestrator:</p>
+<ul>
+<li><strong>Endpoint registration</strong>: register the model name, <code>api_base</code>, and <code>api_key</code> of a backend model, with multiple endpoints coexisting, editable, and removable.</li>
+<li><strong>Default model</strong>: designates the endpoint the orchestrator actually uses. The orchestrator only knows the <code>agent-main</code> alias — switching the default model repoints the alias, with <strong>zero changes on the orchestrator side</strong>.</li>
+<li><strong>Connectivity self-check</strong>: <code>/v1/models</code> is probed before saving, and an unreachable endpoint is rejected outright, so a broken endpoint cannot be saved.</li>
+<li><strong>Live application</strong>: on save the LiteLLM gateway updates its routing dynamically; no service restart is required.</li>
+<li><strong>Linked status</strong>: the "LLM Inference" health card on the overview page follows the default endpoint — it refreshes automatically within about 15 seconds of a switch, with no restart.</li>
+</ul>
+<div class="note"><strong>The standard endpoint switch</strong> Three steps in the browser — register → self-check → set as default — complete a real endpoint switch end to end. Past pitfalls such as endpoints falling out of sync in three places have been fixed at the root by the alias mechanism.</div>
+<h2 id="3-inference-mode-new-in-v36">3. Inference Mode (New in v3.6)</h2>
+<p>The Inference Mode card controls whether conversation traffic goes to <strong>real inference</strong> or to the <strong>mock inference service (mock)</strong>. The normal mode is always real inference; mock is a special mode in which conversation traffic is served by replaying fixture scripts, <strong>intended for loopback tests only</strong>, and off by default.</p>
+<h3 id="31-switching-rules-and-protections">3.1 Switching Rules and Protections</h3>
+<div class="tw"><table><thead><tr><th>Protection</th><th>Description</th></tr></thead><tbody><tr><td><strong>Second confirmation</strong></td><td>Switching is a heavy operation: it runs only after explicit confirmation in a dialog, which prevents a stray click from producing invalid test conclusions</td></tr><tr><td><strong>Switch window</strong></td><td>Switching restarts the gateway for about 40–60 seconds, during which conversations are unavailable; the page polls the progress log</td></tr><tr><td><strong>Mock preflight</strong></td><td>Before switching to mock, the system checks that the mock service is healthy and that the fixture count is greater than 0; otherwise the switch is refused</td></tr><tr><td><strong>Real-inference fallback</strong></td><td>Switching back to real inference re-renders the gateway configuration with the PostgreSQL <code>model_endpoints</code> table as the single source of truth; if the table is empty (a brand-new environment), endpoints are restored automatically from the <code>.bak_inf</code> backup taken before the switch</td></tr><tr><td><strong>Cross-checked status</strong></td><td>The state shown in the card is derived by cross-checking the conf against the gateway yaml, which prevents a single source from drifting into a display that disagrees with reality</td></tr></tbody></table></div>
+<h3 id="32-where-the-mock-service-is-deployed">3.2 Where the Mock Service Is Deployed</h3>
+<p>The mock inference service is a <strong>standard feature</strong>, shipped with the release as the <code>mock</code> component and bound to the <strong>observability node</strong> (the observability node is not a primary business component, so its own performance needs no attention). In an all-in-one single-machine deployment the observability node shares the machine with the business roles and traffic goes over the local channel. Switching is done entirely from the System Settings page; there is no need to log in to the node that hosts the mock service.</p>
+<div class="note"><strong>Mock reports must be isolated from official baselines</strong> In mock mode the pass rate is always 100%, so reports carry an <code>inference_mode=mock</code> field and a separate title for physical isolation. <strong>Mock reports must never be mixed into official baseline figures</strong>; for what loopback tests are for and how to use them, see <a href="05-testcenter.html">Chapter 5</a> · Loopback Test.</div>
+<h2 id="4-skill-management-and-user-management">4. Skill Management and User Management</h2>
+<ul>
+<li><strong>Skill Management</strong> (separate <code>/skills</code> page): maintains entries in the L4 skill layer (trigger conditions, injected content). Skills are retrieved and injected by query semantics during orchestration; changes take effect immediately, with no restart.</li>
+<li><strong>User Management</strong> (separate <code>/users</code> page, admin): user account creation, role assignment, and password management — the account entry point of the multi-user isolation system (see <a href="12-multiuser.html">Chapter 12</a>).</li>
+</ul>
+<h2 id="5-cautions">5. Cautions</h2>
+<div class="tw"><table><thead><tr><th>Item</th><th>Description</th></tr></thead><tbody><tr><td>Where configuration is stored</td><td>All configuration is written to the server-side <code>conf</code> (line-level writes, so manual comments survive); an L1 reset clears business data while component configuration is kept</td></tr><tr><td>Do not edit the gateway yaml by hand</td><td>The gateway configuration for real inference is rendered from the <code>model_endpoints</code> table, so manual edits are overwritten on the next switch</td></tr><tr><td>Conversations misbehave after switching to mock</td><td>Mock only replays recorded fixture scripts, so unrecorded conversations miss (an explicit error rather than a fabricated answer) — this is by design, and switching back to real inference resolves it</td></tr><tr><td>Version consistency</td><td>The System Settings page ships with the portal; if the portal and engine versions drift apart, align them first as described in <a href="09-ops.html">Chapter 9</a> · Version Upgrades</td></tr></tbody></table></div>
+<hr>
+<p>← <a href="09-ops.html">Operations</a> ｜ <a href="11-faq.html">FAQ</a> →</p>
+<div class="pager"><a href="09-ops.html"><span class="lbl">← Previous</span>Operations</a><a class="nxt" href="11-faq.html"><span class="lbl">Next →</span>FAQ</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

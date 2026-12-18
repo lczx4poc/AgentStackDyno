@@ -1,0 +1,61 @@
+{
+  "fs": {
+    "service": "fs",
+    "need": [
+      "read_file"
+    ],
+    "transport": "streamable_http",
+    "fallback": {
+      "url": "http://127.0.0.1:9304/mcp"
+    }
+  },
+  "fetch": {
+    "service": "fetch",
+    "need": [
+      "fetch"
+    ],
+    "transport": "streamable_http",
+    "fallback": {
+      "url": "http://127.0.0.1:9306/mcp"
+    }
+  },
+  "pg": {
+    "service": "pg",
+    "need": [
+      "query"
+    ],
+    "transport": "streamable_http",
+    "fallback": {
+      "url": "http://127.0.0.1:9305/mcp"
+    }
+  },
+  "kb": {
+    "service": "kb",
+    "need": [
+      "kb_search"
+    ],
+    "transport": "streamable_http",
+    "fallback": {
+      "url": "http://127.0.0.1:9303/mcp"
+    }
+  },
+  "ssh": {
+    "service": "ssh",
+    "need": [
+      "execute_command"
+    ],
+    "transport": "streamable_http",
+    "allow": [
+      "execute_command",
+      "execute_command_async",
+      "get_command_status",
+      "list_sessions",
+      "close_session",
+      "read_file",
+      "write_file"
+    ],
+    "fallback": {
+      "url": "http://127.0.0.1:9307/mcp"
+    }
+  }
+}

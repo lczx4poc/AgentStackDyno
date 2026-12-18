@@ -1,0 +1,40 @@
+{
+  "id": "IF-07",
+  "name": "指定日期格式",
+  "level": "light",
+  "type": "instruction",
+  "tags": [
+    "format",
+    "date"
+  ],
+  "timeout": 180,
+  "query": "把「2026 年 3 月 5 日」写成「2026年3月5日」这种格式，输出 3 个：2026年3月5日 / 2026年12月31日 / 2025年1月8日。",
+  "expected": {
+    "behavior": [
+      "三个日期格式正确"
+    ],
+    "judge": [
+      {
+        "kind": "answer_regex",
+        "value": "2026年3月5日"
+      },
+      {
+        "kind": "answer_regex",
+        "value": "2026年12月31日"
+      },
+      {
+        "kind": "answer_regex",
+        "value": "2025年1月8日"
+      },
+      {
+        "kind": "tool_not_used",
+        "value": true,
+        "soft": true
+      },
+      {
+        "kind": "latency_max",
+        "value": 160
+      }
+    ]
+  }
+}

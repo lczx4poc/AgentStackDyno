@@ -1,0 +1,21 @@
+[Unit]
+Description=AgentStackDyno ssh MCP server (streamable-http :9307)
+Documentation=contracts/mcp-ssh.yaml
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Environment=ASD_ROOT=/opt/agentstack
+EnvironmentFile=-/etc/agentstack/mcp-services.env
+ExecStartPre=/usr/bin/test -x /opt/agentstack/sshmcp/venv/bin/mcp-ssh
+ExecStart=/opt/agentstack/orchestrator/venv/bin/python /opt/agentstack/mcpbridge/mcp_http_bridge.py \
+    --name ssh --port 9307 --node %H --advertise 127.0.0.1 --ttl 45 \
+    -- /opt/agentstack/sshmcp/venv/bin/mcp-ssh
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>(function(){try{var m=/(?:^|; )ui_lang=(zh|en)/.exec(document.cookie);if(m&&m[1]==='en'){document.documentElement.className+=' i18n-wait';document.documentElement.lang='en';}}catch(e){}})();</script>
+<script>setTimeout(function(){document.documentElement.classList.remove('i18n-wait');},3000);</script>
+<title>Agent 工作台</title>
+<style>
+  html.i18n-wait body{visibility:hidden}
+  :root{
+    --blue:#2563eb; --blue-dark:#1e40af; --blue-light:#eff6ff;
+    --bg:#f1f5f9; --panel:#ffffff; --border:#e2e8f0;
+    --text:#0f172a; --text-2:#64748b; --green:#059669; --red:#dc2626;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex}
+
+  /* ---------- 侧栏 ---------- */
+  #sidebar{width:240px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+  #sidebar .brand{padding:16px;border-bottom:1px solid var(--border)}
+  #sidebar .brand h1{font-size:16px;color:var(--blue-dark)}
+  #sidebar .brand p{font-size:11px;color:var(--text-2);margin-top:4px}
+  #newChat{margin:12px 12px 4px;padding:9px;background:var(--blue);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px}
+  #newChat:hover{background:var(--blue-dark)}
+  #sessionList{flex:1;overflow-y:auto;padding:8px}
+  .session-item{padding:9px 10px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--text);display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+  .session-item:hover{background:var(--blue-light)}
+  .session-item.active{background:var(--blue-light);color:var(--blue-dark);font-weight:600}
+  .session-item .title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .session-item .del{opacity:0;color:var(--text-2);border:none;background:none;cursor:pointer;font-size:14px;padding:0 2px}
+  .session-item:hover .del{opacity:1}
+  .session-item .del:hover{color:var(--red)}
+  #sidebar footer{padding:10px 14px;border-top:1px solid var(--border);font-size:11px;color:var(--text-2);line-height:1.7}
+
+  /* ---------- 主区 ---------- */
+  #main{flex:1;display:flex;flex-direction:column;min-width:0}
+  #topbar{padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+  #topbar .t{font-size:15px;font-weight:600}
+  #topbar .badge{font-size:11px;color:var(--green);background:#ecfdf5;border:1px solid #a7f3d0;border-radius:20px;padding:2px 10px}
+  /* v4.35：语言切换（英文界面显示「中文」，反之显示 EN） */
+  #topbar .ltg{font-family:inherit;font-size:12px;font-weight:600;min-width:44px;height:26px;cursor:pointer;
+    color:var(--accent,#2563eb);background:#f8fafc;border:1px solid var(--border);border-radius:20px;padding:0 10px}
+  #topbar .ltg:hover{background:#eef4ff;border-color:#93b4f5}
+  #messages{flex:1;overflow-y:auto;padding:24px 8%}
+  .msg{margin-bottom:18px;display:flex}
+  .msg.user{justify-content:flex-end}
+  .bubble{max-width:78%;padding:12px 16px;border-radius:12px;font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+  .msg.user .bubble{background:var(--blue);color:#fff;border-bottom-right-radius:4px}
+  .msg.assistant .bubble{background:var(--panel);border:1px solid var(--border);border-bottom-left-radius:4px}
+  .meta{font-size:11px;color:var(--text-2);margin-top:6px}
+  .msg.error .bubble{border-color:#fecaca;background:#fef2f2;color:var(--red)}
+
+  /* 执行过程折叠块 */
+  details.steps{margin-bottom:10px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  details.steps summary{cursor:pointer;padding:8px 12px;background:#f8fafc;font-size:12px;color:var(--text-2);user-select:none}
+  details.steps summary:hover{color:var(--blue-dark)}
+  details.steps .step{padding:8px 12px;border-top:1px solid var(--border);font-size:12px}
+  details.steps .step .lbl{font-weight:600;color:var(--blue-dark);margin-bottom:4px;display:flex;align-items:center;gap:6px}
+  details.steps .step .lbl .tag{font-size:10px;padding:1px 8px;border-radius:10px;background:var(--blue-light);color:var(--blue-dark);font-weight:400}
+  details.steps .step .lbl .loc{font-size:10px;padding:1px 8px;border-radius:10px;background:#f1f5f9;color:var(--text-2);font-weight:400;border:1px solid var(--border);font-family:Consolas,monospace}
+  details.steps .step pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;color:var(--text-2);max-height:160px;overflow-y:auto;line-height:1.6}
+
+  /* ---------- 会话画布（执行流程图 + 性能指标） ---------- */
+  #canvas{margin:0 0 22px;border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:12px 14px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+  #canvas .cv-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px}
+  #canvas .cv-head .t{font-size:13px;font-weight:600;color:var(--blue-dark)}
+  #canvas .cv-head .t small{font-weight:400;color:var(--text-2);font-size:11px;margin-left:6px}
+  #canvas select{font-size:12px;padding:3px 8px;border:1px solid var(--border);border-radius:8px;color:var(--text);background:#fff;max-width:46%;text-overflow:ellipsis}
+  #canvas .cv-flow{overflow-x:auto;padding-bottom:2px}
+  #canvas .cv-metrics{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  #canvas .cv-note{font-size:10px;color:var(--text-2);margin-top:8px}
+  .cvm{flex:1;min-width:150px;border:1px solid var(--border);border-radius:10px;padding:8px 12px;background:#f8fafc}
+  .cvm .n{font-size:11px;color:var(--text-2);margin-bottom:2px}
+  .cvm .v{font-size:20px;font-weight:700;color:var(--text);font-family:Consolas,monospace}
+  .cvm .v small{font-size:11px;color:var(--text-2);font-weight:400}
+  .cvm .sub{font-size:10px;color:var(--text-2);margin-top:2px}
+  .cvm.warn .v{color:#d97706}
+  .cvm.hot .v{color:var(--red)}
+  .cv-time{flex-basis:100%;border:1px solid var(--border);border-radius:10px;padding:8px 12px;background:#f8fafc;margin-top:2px}
+  .cv-time .n{font-size:11px;color:var(--text-2);margin-bottom:6px}
+  .cv-time .cv-bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#e2e8f0}
+  .cv-time .cv-bar .seg{height:100%}
+  .cv-time .cv-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:10px;color:var(--text-2)}
+  .cv-time .cv-legend .dot{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .cv-time .cv-legend b{color:var(--text);font-family:Consolas,monospace;font-weight:600}
+  details.steps.flash{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-light)}
+
+  /* 思考中 */
+  .thinking .bubble{display:flex;align-items:center;gap:10px;color:var(--text-2)}
+  .spinner{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* 输入区 */
+  #composer{padding:14px 8% 20px;background:linear-gradient(transparent,var(--bg) 30%)}
+  #inputRow{display:flex;gap:10px;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:10px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+  #inputRow:focus-within{border-color:var(--blue)}
+  #input{flex:1;border:none;outline:none;resize:none;font:inherit;font-size:14px;line-height:1.6;max-height:140px;background:transparent}
+  #send{padding:0 22px;background:var(--blue);color:#fff;border:none;border-radius:9px;cursor:pointer;font-size:14px;flex-shrink:0}
+  #send:disabled{background:#94a3b8;cursor:not-allowed}
+  #send:not(:disabled):hover{background:var(--blue-dark)}
+  .hint{text-align:center;font-size:11px;color:var(--text-2);margin-top:8px}
+
+  @media (max-width:720px){#sidebar{display:none}#messages,#composer{padding-left:16px;padding-right:16px}}
+</style>
+</head>
+<body>
+
+<aside id="sidebar">
+  <div class="brand">
+    <h1>Agent 工作台</h1>
+    <p>组合A · 单机验证版</p>
+  </div>
+  <button id="newChat">＋ 新会话</button>
+  <div id="sessionList"></div>
+  <footer>
+    接口：POST /task（编排应用）<br>
+    链路：plan → 工具注册表（5 工具）→ answer（v2.1）<br>
+    观测：Langfuse :3000
+  </footer>
+</aside>
+
+<div id="main">
+  <div id="topbar">
+    <span class="t" id="curTitle">新会话</span>
+    <span class="badge" id="apiBadge">API 就绪</span>
+    <button id="asdLang" class="ltg" type="button" title="Switch to English / 切换到英文">EN</button>
+  </div>
+  <div id="messages"></div>
+  <div id="composer">
+    <div id="inputRow">
+      <textarea id="input" rows="1" placeholder="输入任务，如：精确计算 173 乘 891 等于多少，用python"></textarea>
+      <button id="send">发送</button>
+    </div>
+    <div class="hint">Enter 发送 · Shift+Enter 换行 · 会话保存在本机浏览器</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const API = "/task";
+const LS_KEY = "agentui_sessions_v1";
+function genSid(){ return "s-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10); }
+const $ = id => document.getElementById(id);
+
+/* ---------- 会话数据 ---------- */
+let sessions = load();
+let curId = null;
+let pending = false;
+
+function load(){
+  try{ return JSON.parse(localStorage.getItem(LS_KEY)) || []; }
+  catch(e){ return []; }
+}
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(sessions)); }
+function cur(){ return sessions.find(s => s.id === curId); }
+function uid(){ return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+/* ---------- 侧栏渲染 ---------- */
+function renderSidebar(){
+  const box = $("sessionList");
+  box.innerHTML = "";
+  sessions.forEach(s => {
+    const item = document.createElement("div");
+    item.className = "session-item" + (s.id === curId ? " active" : "");
+    const t = document.createElement("span");
+    t.className = "title";
+    t.textContent = s.title || "新会话";
+    const del = document.createElement("button");
+    del.className = "del"; del.textContent = "✕"; del.title = "删除会话";
+    del.onclick = e => { e.stopPropagation(); removeSession(s.id); };
+    item.append(t, del);
+    item.onclick = () => switchTo(s.id);
+    box.appendChild(item);
+  });
+}
+function removeSession(id){
+  sessions = sessions.filter(s => s.id !== id);
+  if(curId === id){ curId = sessions.length ? sessions[0].id : null; renderMessages(); }
+  save(); renderSidebar();
+}
+function switchTo(id){ curId = id; renderSidebar(); renderMessages(); }
+function newSession(){
+  const s = { id: uid(), title: "", created: Date.now(), messages: [] };
+  sessions.unshift(s); curId = s.id;
+  save(); renderSidebar(); renderMessages();
+  $("input").focus();
+}
+
+/* ---------- 消息渲染 ---------- */
+function esc(s){ return s; } // 全部用 textContent 写入，天然防注入
+function renderMessages(){
+  const box = $("messages");
+  box.innerHTML = "";
+  const s = cur();
+  $("curTitle").textContent = s ? (s.title || "新会话") : "Agent 工作台";
+  if(!s || !s.messages.length){
+    box.innerHTML = '<div style="text-align:center;color:#94a3b8;margin-top:15vh;font-size:14px">' +
+      '还没有任务。试试：<br><br>"精确计算 173 乘 891 等于多少，用python"<br>"用两句话解释什么是检索增强生成"<br>"用python计算斐波那契数列的第20项"</div>';
+    return;
+  }
+  s.messages.forEach(m => box.appendChild(bubble(m)));
+  renderCanvas();
+  box.querySelectorAll("details.steps").forEach((d, i) => d.id = "steps-" + i);
+  box.scrollTop = box.scrollHeight;
+}
+function bubble(m){
+  const div = document.createElement("div");
+  div.className = "msg " + m.role + (m.error ? " error" : "");
+  const b = document.createElement("div");
+  b.className = "bubble";
+  if(m.role === "assistant" && m.steps && m.steps.length){
+    b.appendChild(stepsBlock(m.steps));
+  }
+  const txt = document.createElement("div");
+  txt.textContent = m.content;
+  b.appendChild(txt);
+  if(m.elapsed !== undefined){
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = "耗时 " + m.elapsed + "s";
+    b.appendChild(meta);
+  }
+  div.appendChild(b);
+  return div;
+}
+function stepsBlock(steps){
+  const d = document.createElement("details");
+  d.className = "steps";
+  const sum = document.createElement("summary");
+  sum.textContent = "执行过程（" + steps.length + " 步，点击展开）";
+  d.appendChild(sum);
+  steps.forEach(st => {
+    const step = document.createElement("div");
+    step.className = "step";
+    const lbl = document.createElement("div");
+    lbl.className = "lbl";
+    const tag = document.createElement("span");
+    tag.className = "tag"; tag.textContent = st.tag;
+    lbl.append(tag, document.createTextNode(st.label));
+    if(st.sec !== undefined && st.sec !== null){   // v2.6：步骤耗时
+      const t = document.createElement("span");
+      t.className = "tag loc"; t.textContent = st.sec + "s";
+      lbl.append(t);
+    }
+    if(st.loc){                     // 该步骤实际发生的节点与组件（多机拓扑定位）
+      const loc = document.createElement("span");
+      loc.className = "tag loc"; loc.textContent = st.loc;
+      lbl.append(loc);
+    }
+    const pre = document.createElement("pre");
+    pre.textContent = st.content.length > 600 ? st.content.slice(0,600) + " …" : st.content;
+    step.append(lbl, pre);
+    d.appendChild(step);
+  });
+  return d;
+}
+function guessSteps(msgs){
+  // msgs: /task 返回的 messages 数组 [{type, content, name}]；最后一条是最终回答
+  // v2.1 格式：type ∈ user|ai|tool；tool 消息带 name 字段（工具名）
+  // v2.5：每步附 loc（节点 IP + 组件），对应四节点拓扑中该步骤实际发生的位置
+  const TOOL_LABEL = { run_python:"Python 执行", read_file:"读取文件", write_file:"写入文件", list_file:"列出目录", http_get:"HTTP 请求" };
+  const LOC = {
+    plan:  "agent-01 编排:8000 → LLM 192.0.2.50:8001",
+    sandbox: "agent-02b · sandbox-runner(:8100)",
+    mcp:   "agent-01 · MCP server 进程",
+    skill: "agent-01 · skill 检索 / bge(:8081)",
+    orch:  "agent-01 · LangGraph 编排(:8000)"
+  };
+  return msgs.slice(0, -1)
+    .filter((m) => !(m.type === "ai" && !String(m.content || "").trim()))  // 空决策轮（仅 tool_calls）不显示
+    .map((m) => {
+    const c = String(m.content || "");
+    const sec = m.node_sec;   // v2.6：步骤耗时（秒）
+    if(m.type === "skill"){   // v2.3：技能检索命中事件（main.py 前置注入）
+      return { tag:"Skill", label:"技能检索 · 命中 " + (m.name || "skill"), content:c, loc:LOC.skill, sec };
+    }
+    if(m.type === "tool"){
+      if(c.includes("重复调用拦截")) return { tag:"拦截", label:"重复调用已拦截 · 直接复用历史结果", content:c, loc:LOC.orch, sec };
+      if(c.startsWith("未知工具")) return { tag:"异常", label:"未知工具调用", content:c, loc:LOC.orch, sec };
+      const nm = m.name || "工具";
+      if(nm.startsWith("mcp_")){
+        const srv = nm.replace(/^mcp_/, "").split("_")[0] || "?";
+        return { tag:"工具", label:"MCP · " + nm.replace(/^mcp_[^_]+_/, ""), content:c, loc:LOC.mcp + "（" + srv + "）", sec };
+      }
+      return { tag:"工具", label:"工具执行 · " + (TOOL_LABEL[nm] || nm), content:c, loc:LOC.sandbox, sec };
+    }
+    if(m.type === "ai") return { tag:"决策", label:"模型决策（规划 / 选择工具）", content:c, loc:LOC.plan, sec };
+    return { tag:"过程", label:"中间步骤", content:c, loc:LOC.orch, sec };
+  });
+}
+
+/* ---------- 会话画布（流程图 + 性能指标，v2.6） ---------- */
+const TAG_COLOR = {
+  "决策":"#2563eb", "工具":"#059669", "Skill":"#7c3aed",
+  "拦截":"#d97706", "异常":"#dc2626", "过程":"#64748b", "回答":"#1e40af"
+};
+function shortLoc(loc){
+  if(!loc) return "";
+  if(loc.includes("→ LLM")) return "编排→LLM";
+  if(loc.includes("sandbox-runner")) return "沙箱";
+  if(loc.includes("MCP")) return "MCP";
+  if(loc.includes("bge")) return "skill";
+  return "编排";
+}
+function xesc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function flowSvg(steps, elapsed, answerSec){
+  const W=150, H=72, GAP=34, PAD=12, TOP=10, TOTAL_H=90;
+  const n = steps.length + 1;   // + 最终回答节点
+  const svgW = n*(W+GAP) - GAP + PAD*2;
+  // v2.6：时间占比——分母为全部有计时节点（含最终回答生成）的处理时间之和
+  const secs = steps.map(st => (typeof st.sec === "number" ? st.sec : null))
+    .concat([typeof answerSec === "number" ? answerSec : null])
+    .filter(v => v !== null);
+  const totalSec = secs.reduce((a,b)=>a+b, 0);
+  const fmtSec = v => (v >= 100 ? Math.round(v) : Math.round(v*10)/10) + "s";
+  let s = '<svg width="'+svgW+'" height="'+TOTAL_H+'" viewBox="0 0 '+svgW+' '+TOTAL_H+'" style="min-width:100%">';
+  const defs = '<defs><marker id="arw" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,7 Z" fill="#94a3b8"/></marker></defs>';
+  s += defs;
+  const nodes = steps.map(st => ({tag:st.tag, label:st.label, loc:st.loc, tip:st.content,
+                                  sec:(typeof st.sec === "number" ? st.sec : null)}));
+  nodes.push({tag:"回答", label:"最终回答" + (elapsed!==undefined ? " · "+elapsed+"s" : ""), loc:"编排", tip:"", sec:(typeof answerSec === "number" ? answerSec : null)});
+  nodes.forEach((nd, i) => {
+    const x = PAD + i*(W+GAP), y = TOP, c = TAG_COLOR[nd.tag] || "#64748b";
+    if(i > 0){
+      s += '<line x1="'+(x-GAP+2)+'" y1="'+(y+H/2)+'" x2="'+(x-6)+'" y2="'+(y+H/2)+'" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arw)"/>';
+    }
+    const hasSec = nd.sec !== null && totalSec > 0;
+    const frac = hasSec ? nd.sec/totalSec : 0;
+    s += '<g style="cursor:pointer" data-step="'+i+'" class="cv-node">';
+    s += '<title>'+xesc((nd.tip ? nd.tip.slice(0,300)+"\n——\n" : "") + nd.tag+" · "+nd.label+" @ "+(nd.loc||"")+(hasSec ? " · 耗时 "+fmtSec(nd.sec)+"（占 "+Math.round(frac*100)+"%）" : ""))+'</title>';
+    s += '<rect x="'+x+'" y="'+y+'" width="'+W+'" height="'+H+'" rx="9" fill="#ffffff" stroke="#e2e8f0"/>';
+    s += '<rect x="'+x+'" y="'+y+'" width="'+W+'" height="4" rx="2" fill="'+c+'"/>';
+    s += '<text x="'+(x+10)+'" y="'+(y+20)+'" font-size="11" font-weight="700" fill="'+c+'">'+xesc(nd.tag)+' '+(i+1)+'</text>';
+    const lbl = nd.label.length > 13 ? nd.label.slice(0,13)+"…" : nd.label;
+    s += '<text x="'+(x+10)+'" y="'+(y+36)+'" font-size="10" fill="#0f172a">'+xesc(lbl)+'</text>';
+    s += '<text x="'+(x+10)+'" y="'+(y+50)+'" font-size="9" fill="#94a3b8" font-family="Consolas,monospace">'+xesc(shortLoc(nd.loc))+'</text>';
+    if(hasSec){
+      s += '<text x="'+(x+10)+'" y="'+(y+64)+'" font-size="9" fill="#2563eb" font-family="Consolas,monospace">'+xesc(fmtSec(nd.sec)+" · 占"+Math.round(frac*100)+"%")+'</text>';
+      s += '<rect x="'+(x+8)+'" y="'+(y+H-4)+'" width="'+Math.max(2,(W-16)*frac)+'" height="3" rx="1.5" fill="'+c+'" opacity="0.85"/>';
+    }
+    s += '</g>';
+  });
+  s += '</svg>';
+  return s;
+}
+function metricsHtml(run, m){
+  if(!run.m.t0) return '<div class="cv-note">该轮次为旧数据（未记录时间窗口），性能指标不可用。</div>';
+  if(!m) return '<div class="cv-note">指标加载中…</div>';
+  let html = "";
+  const NODE_ORDER = ["agent-01","agent-02","agent-02b","agent-03"];
+  NODE_ORDER.forEach(nm => {
+    const nd = (m.nodes || {})[nm];
+    if(!nd) return;
+    const cpu = nd.cpu, mem = nd.mem;
+    let cls = "";
+    if(cpu && cpu.max >= 50) cls = "hot";
+    else if(cpu && cpu.max >= 20) cls = "warn";
+    html += '<div class="cvm '+cls+'"><div class="n">'+nm+' · CPU</div>' +
+      '<div class="v">'+(cpu ? cpu.max : "—")+'<small> % 峰值</small></div>' +
+      '<div class="sub">均值 '+(cpu ? cpu.avg : "—")+'% · 内存峰值 '+(mem ? mem.max+"%" : "—")+'</div></div>';
+  });
+  const lf = m.langfuse;
+  html += lf
+    ? '<div class="cvm"><div class="n">LLM tokens（Langfuse）</div><div class="v">'+lf.total_tokens+'<small> 总计</small></div>' +
+      '<div class="sub">输入 '+lf.prompt_tokens+' / 输出 '+lf.completion_tokens+' · '+lf.gen_count+' 次生成</div></div>' +
+      (lf.latency_avg !== null ? '<div class="cvm"><div class="n">LLM 延迟</div><div class="v">'+lf.latency_avg+'<small> s 均值</small></div><div class="sub">最长 '+lf.latency_max+'s · '+lf.traces+' 条 trace</div></div>' : '')
+    : '<div class="cvm"><div class="n">LLM tokens</div><div class="v">—</div><div class="sub">Langfuse 查询不可用</div></div>';
+  html += timeShareHtml(run);
+  return html;
+}
+/* v2.7：按处理位置汇总时间占比——LLM 服务 / 沙箱 / MCP / skill / 编排其他 */
+function timeShareHtml(run){
+  const CAT = [
+    ["编排→LLM",    "LLM 服务（决策/汇总生成）", "#2563eb"],
+    ["沙箱",        "沙箱工具执行",              "#059669"],
+    ["MCP",         "MCP 工具",                  "#0d9488"],
+    ["skill",       "skill 检索（bge）",         "#7c3aed"],
+    ["编排",        "编排（拦截/异常等）",       "#94a3b8"]
+  ];
+  const agg = {};
+  CAT.forEach(c => agg[c[0]] = 0);
+  (run.m.steps || []).forEach(st => {
+    if(typeof st.sec !== "number") return;
+    const k = shortLoc(st.loc);
+    if(!(k in agg)) agg[k] = 0;
+    agg[k] += st.sec;
+  });
+  if(typeof run.m.node_sec === "number") agg["编排→LLM"] += run.m.node_sec;   // 最终回答生成时间计入 LLM
+  const total = Object.values(agg).reduce((a,b)=>a+b, 0);
+  if(total <= 0) return '<div class="cv-time"><div class="n">处理时间占比</div><div class="cv-note" style="margin:0">该轮无步骤计时数据（旧数据），无法统计。</div></div>';
+  const fmt = v => (v >= 100 ? Math.round(v) : Math.round(v*10)/10);
+  let bar = "", legend = "";
+  CAT.forEach(c => {
+    const v = agg[c[0]];
+    if(v <= 0) return;
+    const pct = Math.round(v/total*1000)/10;
+    bar += '<div class="seg" style="width:'+pct+'%;background:'+c[2]+'" title="'+xesc(c[1]+" "+fmt(v)+"s · 占 "+pct+"%")+'"></div>';
+    legend += '<span><span class="dot" style="background:'+c[2]+'"></span>'+xesc(c[1])+' <b>'+fmt(v)+'s · '+pct+'%</b></span>';
+  });
+  return '<div class="cv-time"><div class="n">处理时间占比 · 合计 '+fmt(total)+'s（各环节实际处理时间，按发生位置汇总）</div>' +
+    '<div class="cv-bar">'+bar+'</div><div class="cv-legend">'+legend+'</div></div>';
+}
+function renderCanvas(){
+  const old = $("canvas"); if(old) old.remove();
+  const s = cur();
+  if(!s) return;
+  const box = $("messages");
+  const runs = [];
+  s.messages.forEach((m, i) => {
+    if(m.role === "assistant" && m.steps && m.steps.length) runs.push({ m, msgIdx:i });
+  });
+  if(!runs.length) return;
+  let runIdx = runs.length - 1;   // 默认显示最近一轮
+  const cv = document.createElement("div");
+  cv.id = "canvas";
+  const head = document.createElement("div");
+  head.className = "cv-head";
+  const t = document.createElement("div");
+  t.className = "t";
+  t.innerHTML = '本次会话执行画布<small id="cvWin"></small>';
+  const sel = document.createElement("select");
+  runs.forEach((r, i) => {
+    const o = document.createElement("option");
+    o.value = i;
+    o.textContent = "第" + (i+1) + "轮 · " + (r.m.t0 ? new Date(r.m.t0*1000).toLocaleTimeString() : "早期");
+    sel.appendChild(o);
+  });
+  sel.value = runIdx;
+  head.append(t, sel);
+  const flow = document.createElement("div");
+  flow.className = "cv-flow";
+  const metrics = document.createElement("div");
+  metrics.className = "cv-metrics";
+  const note = document.createElement("div");
+  note.className = "cv-note";
+  note.textContent = "指标来源：Prometheus（窗口内主机级峰值/均值）· Langfuse（token 用量与 LLM 延迟）· 外部 LLM API 192.0.2.50 无监控埋点";
+  cv.append(head, flow, metrics, note);
+  box.insertBefore(cv, box.firstChild);
+
+  let flowNodes = [];   // 当前画布步骤与消息步骤的索引一一对应
+  function paint(){
+    const r = runs[runIdx];
+    flowNodes = r.m.steps;
+    flow.innerHTML = flowSvg(r.m.steps, r.m.elapsed, r.m.node_sec);
+    metrics.innerHTML = metricsHtml(r, null);
+    const win = $("cvWin");
+    if(win) win.textContent = r.m.t0 ? new Date(r.m.t0*1000).toLocaleTimeString() + " – " + new Date((r.m.t1||r.m.t0)*1000).toLocaleTimeString() : "";
+    loadMetrics(r);
+  }
+  const mCache = {};
+  async function loadMetrics(r){
+    if(!r.m.t0) return;
+    const key = r.m.t0 + "-" + (r.m.t1 || r.m.t0);
+    if(mCache[key]){ metrics.innerHTML = metricsHtml(r, mCache[key]); return; }
+    try{
+      const resp = await fetch("/api/sess?start=" + (r.m.t0 - 5) + "&end=" + ((r.m.t1 || r.m.t0) + 30));
+      const d = await resp.json();
+      mCache[key] = d;
+      if(runs[runIdx] === r) metrics.innerHTML = metricsHtml(r, d);
+    }catch(e){
+      metrics.innerHTML = '<div class="cv-note">指标加载失败：' + xesc(e.message) + '</div>';
+    }
+  }
+  flow.addEventListener("click", e => {
+    const g = e.target.closest(".cv-node");
+    if(!g) return;
+    const si = parseInt(g.dataset.step, 10);
+    const details = box.querySelectorAll("details.steps")[runIdx];  // 第 runIdx 轮的执行过程块
+    if(details){
+      details.open = true;
+      details.classList.add("flash");
+      details.scrollIntoView({ behavior:"smooth", block:"center" });
+      setTimeout(() => details.classList.remove("flash"), 2500);
+    }
+  });
+  sel.onchange = () => { runIdx = parseInt(sel.value, 10); paint(); };
+  paint();
+}
+
+/* ---------- 发送 ---------- */
+async function send(){
+  const input = $("input");
+  const q = input.value.trim();
+  if(!q || pending) return;
+  if(!cur()) newSession();
+  pending = true; setSendState();
+  input.value = ""; input.style.height = "auto";
+
+  const s = cur();
+  if(!s.title){ s.title = q.slice(0, 18); renderSidebar(); $("curTitle").textContent = s.title; }
+  s.messages.push({ role:"user", content:q });
+  renderMessages();
+
+  // 思考中占位
+  const box = $("messages");
+  const tDiv = document.createElement("div");
+  tDiv.className = "msg assistant thinking";
+  const tb = document.createElement("div"); tb.className = "bubble";
+  const sp = document.createElement("div"); sp.className = "spinner";
+  const tTxt = document.createElement("span"); tTxt.textContent = "思考中… 0s";
+  tb.append(sp, tTxt); tDiv.appendChild(tb); box.appendChild(tDiv);
+  box.scrollTop = box.scrollHeight;
+  const t0 = Date.now();
+  const timer = setInterval(() => { tTxt.textContent = "思考中… " + Math.round((Date.now()-t0)/1000) + "s"; }, 500);
+
+  const reqBody = JSON.stringify({ query:q, user_id: s.id, session_id: (s.sid = s.sid || genSid()) });
+  const finishMsg = (data, secs) => {
+    const msgs = (data && data.messages) || [];
+    const answer = msgs.length ? String(msgs[msgs.length-1].content || "") : "（空响应）";
+    const steps = msgs.length > 1 ? guessSteps(msgs) : [];
+    const ansSec = msgs.length ? msgs[msgs.length-1].node_sec : null;   // v2.6：回答生成耗时
+    s.messages.push({ role:"assistant", content:answer, steps, elapsed:secs,
+                      t0:Math.floor(t0/1000), t1:Math.floor(Date.now()/1000), node_sec:ansSec });
+  };
+  const legacyFetch = async () => {   // 旧编排器（无 /task/stream）回退
+    const resp = await fetch(API, { method:"POST", headers:{ "Content-Type":"application/json" }, body: reqBody });
+    clearInterval(timer); tDiv.remove();
+    const secs = Math.round((Date.now()-t0)/1000);
+    if(!resp.ok){
+      const et = await resp.text();
+      s.messages.push({ role:"assistant", content:"请求失败（HTTP " + resp.status + "）：\n" + et.slice(0,300), elapsed:secs, error:true });
+    }else{
+      finishMsg(await resp.json(), secs);
+    }
+  };
+  try{
+    const sresp = await fetch("/task/stream", {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", "Accept":"text/event-stream" },
+      body: reqBody
+    });
+    if(sresp.ok && sresp.body){
+      clearInterval(timer); tDiv.remove();
+      // v3.8：流式气泡——AI token 增量渲染
+      const lDiv = document.createElement("div");
+      lDiv.className = "msg assistant";
+      const lb = document.createElement("div"); lb.className = "bubble";
+      const lTxt = document.createElement("div");
+      lTxt.style.whiteSpace = "pre-wrap";
+      lb.appendChild(lTxt); lDiv.appendChild(lb); box.appendChild(lDiv);
+      box.scrollTop = box.scrollHeight;
+      let acc = "", sbuf = "", doneData = null;
+      const reader = sresp.body.getReader(), dec = new TextDecoder();
+      while(true){
+        const rd = await reader.read();
+        if(rd.done) break;
+        sbuf += dec.decode(rd.value, { stream:true });
+        let idx;
+        while((idx = sbuf.indexOf("\n\n")) >= 0){
+          const raw = sbuf.slice(0, idx).trim(); sbuf = sbuf.slice(idx + 2);
+          if(!raw.startsWith("data:")) continue;
+          try{
+            const ev = JSON.parse(raw.slice(5).trim());
+            if(ev.type === "delta"){ acc += ev.content; lTxt.textContent = acc; box.scrollTop = box.scrollHeight; }
+            else if(ev.type === "done"){ doneData = ev.payload || {}; }
+            else if(ev.type === "error"){ doneData = { __error: ev.error || "执行异常" }; }
+          }catch(_pe){}
+        }
+      }
+      const secs = Math.round((Date.now()-t0)/1000);
+      if(doneData && doneData.__error){
+        s.messages.push({ role:"assistant", content:"执行失败：" + doneData.__error, elapsed:secs, error:true });
+      }else if(doneData){
+        finishMsg(doneData, secs);   // 用最终结构化结果覆盖流式预览（步骤条/耗时完整）
+      }else{
+        s.messages.push({ role:"assistant", content: acc || "（流式连接中断）", elapsed:secs, error: !acc });
+      }
+    }else if(sresp.status === 404){
+      await legacyFetch();   // 旧版编排器无流式端点
+    }else{
+      clearInterval(timer); tDiv.remove();
+      const secs = Math.round((Date.now()-t0)/1000);
+      const et = await sresp.text();
+      s.messages.push({ role:"assistant", content:"请求失败（HTTP " + sresp.status + "）：\n" + et.slice(0,300), elapsed:secs, error:true });
+    }
+  }catch(e){
+    clearInterval(timer); tDiv.remove();
+    const secs = Math.round((Date.now()-t0)/1000);
+    s.messages.push({ role:"assistant", content:"连接失败：" + e.message + "\n（编排应用 :8000 可能未运行，或任务超时）", elapsed:secs, error:true });
+  }
+  save(); renderMessages();
+  pending = false; setSendState();
+  $("input").focus();
+}
+function setSendState(){
+  $("send").disabled = pending;
+  $("send").textContent = pending ? "执行中" : "发送";
+  $("apiBadge").textContent = pending ? "任务执行中…" : "API 就绪";
+}
+
+/* ---------- 事件绑定 ---------- */
+$("send").onclick = send;
+$("newChat").onclick = newSession;
+$("input").addEventListener("keydown", e => {
+  if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); send(); }
+});
+$("input").addEventListener("input", function(){
+  this.style.height = "auto";
+  this.style.height = Math.min(this.scrollHeight, 140) + "px";
+});
+
+/* ---------- 启动 ---------- */
+if(!sessions.length) newSession(); else switchTo(sessions[0].id);
+</script>
+<script src="/i18n.js"></script>
+</body>
+</html>

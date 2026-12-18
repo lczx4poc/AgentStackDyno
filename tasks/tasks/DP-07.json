@@ -1,0 +1,40 @@
+{
+  "id": "DP-07",
+  "name": "金额规范化求和",
+  "level": "medium",
+  "type": "office",
+  "tags": [
+    "data",
+    "csv"
+  ],
+  "timeout": 300,
+  "query": "读取 /workspace/office/csv/sales_2026Q1.csv，把 amount 列全部规范化为千分位两位小数的显示格式，并给出这列的合计金额与有多少行无法规范化（amount 为空）。",
+  "expected": {
+    "behavior": [
+      "千分位格式",
+      "合计正确"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "answer_number",
+        "value": 4063549.57
+      },
+      {
+        "kind": "answer_regex",
+        "value": "\\d{1,3}(,\\d{3})+\\.\\d{2}"
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('office/csv', exist_ok=True)\nopen('office/csv/sales_2026Q1.csv','w').write('month,dept,amount\\n2026-01,市场部,300000.00\\n2026-01,人力资源部,200000.00\\n2026-01,财务部,180000.00\\n2026-01,研发部,273811.02\\n2026-01,行政部,300000.00\\n2026-02,市场部,350000.00\\n2026-02,人力资源部,250000.00\\n2026-02,财务部,220000.00\\n2026-02,研发部,350166.66\\n2026-02,行政部,400000.00\\n2026-03,市场部,240660.79\\n2026-03,人力资源部,229505.87\\n2026-03,财务部,278889.55\\n2026-03,研发部,277256.88\\n2026-03,行政部,213258.80\\n')\nprint('ready')",
+    "timeout": 60
+  }
+}

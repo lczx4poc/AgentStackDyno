@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>常见问题 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/11-faq.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it on" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 用户指南</div>
+<h1>常见问题</h1>
+<p class="lead">把项目历史上真实踩过的坑，整理成一张「现象 → 根因 → 处置」的排查表。</p>
+<h2 id="一部署类问题">一、部署类问题</h2>
+<div class="tw"><table><thead><tr><th>现象</th><th>根因</th><th>处置</th></tr></thead><tbody><tr><td>plan 报「必装依赖未部署：portal → datastore」</td><td>all-in-one 场景四角色记录同名被折叠，data 角色丢失</td><td>四个节点名必须互不相同；四类角色记录缺一不可</td></tr><tr><td>向导首页出现「检测到部署残留」横幅，配置向导被折叠</td><td>「已 generate 未 install」的合法中间态被误判为 partial</td><td>UI 走全量重置后重填，或直接以 API 驱动部署</td></tr><tr><td>nfs-server 起不来（RequiresMountsFor 成环）</td><td>all-in-one 下同 IP 节点对 NFS 服务端自挂载</td><td>已修复：客户端判断增加 <code>ip == server_ip</code> 即跳过</td></tr><tr><td>sandbox 报 <code>Pool overlaps</code></td><td>固定 172.18.0.0/16 与 observability 网络冲突</td><td>已修复：固定网段创建失败时回退 docker 自动分配</td></tr><tr><td>Langfuse 端口撞车</td><td>单机共存时 3000 / 6379 被占用</td><td>已修复：langfuse-web 改 13000、redis 改 16379</td></tr><tr><td>部署后 Portal 仍显示旧版本</td><td>版本串是进程启动时常量，未重启</td><td>升 VERSION 后同时重启 <code>agent-bootstrap</code> + <code>agent-portal</code></td></tr></tbody></table></div>
+<h2 id="二使用类问题">二、使用类问题</h2>
+<div class="tw"><table><thead><tr><th>现象</th><th>根因</th><th>处置</th></tr></thead><tbody><tr><td>第二轮对话「不知道第一轮说过什么」</td><td>早期版本多轮记忆缺失（功能缺陷）</td><td>v3.5 已修复；用 Langfuse 看第二轮 messages 是否含第一轮内容</td></tr><tr><td>知识库检索问「午饭吃什么」也返回内容</td><td>低分块未过滤</td><td>系统设 <code>min_score=0.35</code>，低于阈值明示「未找到」；如仍异常检查 conf 阈值</td></tr><tr><td>上传文档后检索不到</td><td>文件未真正入库 / 格式不支持</td><td>确认格式属五格式之一；在文档库列表看块数是否 &gt; 0；重传同文件会因 sha 幂等被跳过</td></tr><tr><td>PDF 摄取后 0 块</td><td>扫描件无文本层</td><td>首批不承诺 OCR，需先做 OCR 或换有文本层的 PDF</td></tr><tr><td>跑测按钮点不动</td><td>全局互斥：已有跑测在跑</td><td>等待当前跑测结束，或先停掉再发起</td></tr><tr><td>产物文件名显示不全</td><td>侧板过窄</td><td>拖拽侧板手柄调宽（双击复位）；产物行已改为两行栅格避免 0 宽</td></tr></tbody></table></div>
+<h2 id="三观测类问题">三、观测类问题</h2>
+<div class="tw"><table><thead><tr><th>现象</th><th>根因</th><th>处置</th></tr></thead><tbody><tr><td>Langfuse traces 端点 404</td><td>v4 events_only 模式，traces 端点已下线</td><td>改用 <code>/api/public/v2/observations?name=xxx</code></td></tr><tr><td>探活返回 200 但服务其实挂了</td><td>同端口被别的服务占用且同样返回 200（假通过）</td><td>系统已叠加身份特征校验；排查时确认响应头 / 体是否为目标服务</td></tr><tr><td>CPU 均值很低但系统仍慢</td><td>Agent 负载是短时尖峰，均值严重低估</td><td>看峰值核数与 CPU ms/request，不看均值</td></tr><tr><td>L2 重置后观测历史全没了</td><td>监控时序数据不在 destroy 保留范围</td><td>重置前先做数据导出；L1 重置前会自动备份业务库到 NFS</td></tr></tbody></table></div>
+<h2 id="四系统配置">四、系统配置</h2>
+<p>系统配置（模型接入、技能管理、主机凭据、推理模式）已独立成章，详见 <a href="10-settings.html">第 10 章</a> · 系统配置。换推理端点等操作优先在「系统配置 → 模型接入」完成（浏览器纯 UI，零 SSH）；保存前会做连通性自检（<code>/v1/models</code> 探测），保存后 LiteLLM 热生效。</p>
+<div class="note"><strong>推理模式切不回真实推理？</strong> 全新部署环境若 PostgreSQL <code>model_endpoints</code> 表为空，切回真实推理会失败（v3.6 已修复）：系统会自动从切换前的 <code>.bak_inf</code> 备份恢复端点。若仍失败，检查模型接入卡中端点是否登记。</div>
+<h2 id="五排查总原则">五、排查总原则</h2>
+<ul>
+<li><strong>先证据，后动手</strong>——用 Langfuse 链路、探活结果、台账状态定位根因，不凭猜测改配置。</li>
+<li><strong>特征全绿 ≠ 能跑</strong>——grep 到特征只说明「代码在」，还需 import 冒烟 + 真实启动 + 端到端验证。</li>
+<li><strong>空环境会骗人</strong>——空环境验证会掩盖幂等 / 跳过类缺陷，必须包含一个「有历史数据的环境」。</li>
+<li><strong>布局改动要截图</strong>——宽度 / 布局类改动必须真浏览器截图核对——JS 断言在 0 宽场景会误报「完整」。</li>
+</ul>
+<div class="note"><strong>找不到答案？</strong> 完整版本记录见仓库根目录的 <code>CHANGELOG.md</code>；新增缺陷请附复现步骤提交 issue。</div>
+<hr>
+<p>← <a href="10-settings.html">系统配置</a> ｜ <a href="12-multiuser.html">多用户与隔离</a> →</p>
+<div class="pager"><a href="10-settings.html"><span class="lbl">← 上一篇</span>系统配置</a><a class="nxt" href="12-multiuser.html"><span class="lbl">下一篇 →</span>多用户与隔离</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

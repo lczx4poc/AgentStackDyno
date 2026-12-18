@@ -1,0 +1,38 @@
+{
+  "id": "LOOP-10",
+  "name": "CSV汇总Top1_5x",
+  "level": "medium",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "data",
+    "5x"
+  ],
+  "query": "读取 /workspace/loop/sales_5x.csv，按 dept 分组汇总 amount，告诉我金额最高的部门和它的金额。",
+  "timeout": 240,
+  "expected": {
+    "behavior": [
+      "Top1=市场部，金额 200,200,000"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "市场部"
+        ]
+      },
+      {
+        "kind": "answer_number",
+        "value": "200200000"
+      }
+    ]
+  },
+  "setup": {
+    "code": "import csv, os\nos.makedirs('/workspace/loop', exist_ok=True)\ndepts = ['市场部', '研发部', '财务部']\nrows = []\nfor i in range(600):\n    d = depts[i % 3]\n    amt = 1000 + (1000000 if d == '市场部' else 0)\n    rows.append({'order_id': 'SO%05d' % (i+1), 'dept': d, 'amount': amt,\n                 'region': ['华东', '华北', '华南'][i % 3]})\nwith open('/workspace/loop/sales_5x.csv', 'w', newline='', encoding='utf-8') as f:\n    w = csv.DictWriter(f, fieldnames=['order_id', 'dept', 'amount', 'region'])\n    w.writeheader()\n    w.writerows(rows)\nprint('rows=', 600)\n",
+    "timeout": 60
+  }
+}

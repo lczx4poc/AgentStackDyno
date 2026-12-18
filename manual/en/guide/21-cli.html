@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLI Reference · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/21-cli.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it on" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / Developer reference</div>
+<h1>CLI Reference</h1>
+<p class="lead"><strong>Concurrency and user count are not the same thing</strong> <code>--conc</code> controls how many tasks are running at once;</p>
+<p>The system provides six command-line entry points that run independently. They are plain Python scripts, invoked from the repository root as <code>python3 &lt;path&gt;</code>, and do not depend on an additional CLI framework. This page is organized by entry point and describes the subcommands, parameters and typical usage of each.</p>
+<div class="tw"><table><thead><tr><th>Entry point</th><th>Path</th><th>Responsibility</th></tr></thead><tbody><tr><td>Test executor</td><td><code>tasks/taskrun.py</code></td><td>List the task library, inspect a task, run tasks, produce reports</td></tr><tr><td>Knowledge base tool</td><td><code>knowledge/kbctl.py</code></td><td>Ingest, search and delete corpus documents, rebuild the index</td></tr><tr><td>Component registry</td><td><code>engine/registry.py</code></td><td>Register, heartbeat, resolve and deregister node components</td></tr><tr><td>Provisioning script</td><td><code>prepare_components.sh</code></td><td>Full all-in-one provisioning on a single node</td></tr><tr><td>Deployment wizard</td><td><code>wizard.py</code>, <code>release/deploy_tools/wizard.py</code></td><td>Graphical deployment / scaling / reset</td></tr><tr><td>Mock tools</td><td><code>mock/recorder.py</code>, <code>mock/sanitize.py</code></td><td>Record replay fixtures, check for sensitive residue</td></tr></tbody></table></div>
+<h2 id="1-taskstaskrunpy">1. tasks/taskrun.py</h2>
+<pre><code>python3 tasks/taskrun.py &lt;subcommand&gt; [args]</code></pre>
+<div class="tw"><table><thead><tr><th>Subcommand</th><th>Effect</th></tr></thead><tbody><tr><td><code>list</code></td><td>List the task library (filter with <code>--level</code> / <code>--type</code>)</td></tr><tr><td><code>show &lt;task_id&gt;</code></td><td>Print the full definition of one task (query, criteria, setup)</td></tr><tr><td><code>run</code></td><td>Execute tasks and score them; an HTML report is generated automatically by default</td></tr></tbody></table></div>
+<p><code>run</code> selects its target in one of three ways:</p>
+<div class="tw"><table><thead><tr><th>Parameter</th><th>Meaning</th></tr></thead><tbody><tr><td><code>&lt;task_id&gt;</code> (positional)</td><td>Run this task only</td></tr><tr><td><code>--task &lt;id&gt;</code></td><td>Same as above, explicit form</td></tr><tr><td><code>--suite &lt;suite-name&gt;</code></td><td>Run one suite (by display name or suite id)</td></tr><tr><td><code>--all</code></td><td>Run the entire task library</td></tr></tbody></table></div>
+<p>Execution parameters for <code>run</code>:</p>
+<div class="tw"><table><thead><tr><th>Parameter</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>--conc &lt;N&gt;</code></td><td>1</td><td>Concurrency: number of tasks executing at the same time</td></tr><tr><td><code>--vusers &lt;N&gt;</code></td><td>0</td><td>Multi-user mode: submit through the full portal path as accounts <code>loadtest_1..N</code>; 0 disables it</td></tr><tr><td><code>--no-report</code></td><td>off</td><td>Skip automatic HTML report generation</td></tr></tbody></table></div>
+<p>Typical usage:</p>
+<pre><code># See which suites and tasks the task library contains
+python3 tasks/taskrun.py list --level medium
+
+# Definition and criteria of a single task
+python3 tasks/taskrun.py show DP-01
+
+# Run the loopback suite with 16 concurrent tasks
+python3 tasks/taskrun.py run --suite loopback --conc 16
+
+# Run all tasks spread over 2 users, no report
+python3 tasks/taskrun.py run --all --vusers 2 --no-report</code></pre>
+<div class="note"><code>--vusers</code> controls how many accounts the tasks are spread across. 16 tasks + <code>--vusers 2</code> = 8 tasks per user, taken in alternating order; <code>--conc 1 --vusers 2</code> = serial alternation rather than simultaneous execution.</div>
+<h2 id="2-knowledgekbctlpy">2. knowledge/kbctl.py</h2>
+<pre><code>python3 knowledge/kbctl.py &lt;subcommand&gt; [args]</code></pre>
+<div class="tw"><table><thead><tr><th>Subcommand</th><th>Parameters</th><th>Effect</th></tr></thead><tbody><tr><td><code>ingest &lt;path...&gt;</code></td><td><code>-r</code> / <code>--recursive</code> to recurse into directories</td><td>Ingest documents into the vector store</td></tr><tr><td><code>list</code></td><td><code>--json</code></td><td>List ingested documents</td></tr><tr><td><code>delete &lt;source_path&gt;</code></td><td>—</td><td>Delete by source path</td></tr><tr><td><code>rebuild</code></td><td>—</td><td>Rebuild the vector index</td></tr><tr><td><code>search &lt;query&gt;</code></td><td><code>-k &lt;N&gt;</code> result count, <code>--json</code></td><td>Search and print the matching chunks</td></tr></tbody></table></div>
+<pre><code>python3 knowledge/kbctl.py ingest ./corpus -r
+python3 knowledge/kbctl.py search &quot;expense reimbursement process&quot; -k 5
+python3 knowledge/kbctl.py list --json</code></pre>
+<div class="note"><strong>The knowledge base is an optional component</strong> Its contract is marked <code>optional: true</code>; when it is not enabled, retrieval tasks degrade automatically to the lightweight skill form. See <a href="07-knowledge.html">Knowledge Base</a> for how to enable it.</div>
+<h2 id="3-engineregistrypy">3. engine/registry.py</h2>
+<p>The component registry records which component is installed on which node, on which port, and whether it is healthy.</p>
+<div class="tw"><table><thead><tr><th>Subcommand</th><th>Effect</th></tr></thead><tbody><tr><td><code>init</code></td><td>Initialize the registry schema</td></tr><tr><td><code>register</code></td><td>Register a component instance</td></tr><tr><td><code>heartbeat</code></td><td>Refresh an instance heartbeat</td></tr><tr><td><code>deregister</code></td><td>Deregister an instance</td></tr><tr><td><code>resolve &lt;component-name&gt;</code></td><td>Resolve the reachable address of a component</td></tr><tr><td><code>list</code></td><td>List all registered entries</td></tr></tbody></table></div>
+<pre><code># Is this machine registered in the registry
+python3 -m engine.registry list
+# Which address a given component currently resolves to
+python3 -m engine.registry resolve orchestrator</code></pre>
+<h2 id="4-single-node-provisioning-prepare_componentssh">4. Single-node provisioning: prepare_components.sh</h2>
+<pre><code>sudo bash prepare_components.sh</code></pre>
+<p>Runs in stages and can be invoked repeatedly (idempotent): dependency check → venv and pinned dependency versions → PostgreSQL (pgvector) database creation and schema load → configuration rendering → systemd installation → service start. Each step decides whether it has already been applied by looking at <strong>content / directory</strong>, and a second run prints "satisfied, skipping".</p>
+<p>The installation generates the gateway master key, the LiteLLM UI password and <code>internal_token</code> at random and prints them to the terminal; record them immediately.</p>
+<h2 id="5-deployment-wizard">5. Deployment wizard</h2>
+<div class="tw"><table><thead><tr><th>Entry point</th><th>Purpose</th></tr></thead><tbody><tr><td><code>python3 wizard.py</code></td><td>Graphical wizard for single-node provisioning, reachable at <code>:8300</code> in a browser</td></tr><tr><td><code>python3 release/deploy_tools/wizard.py</code></td><td>Multi-node deployment / runtime scaling / two-level reset</td></tr></tbody></table></div>
+<pre><code># Start the wizard (foreground)
+python3 wizard.py
+
+# Or start it from the distributed release directory
+cd release/deploy_tools &amp;&amp; bash start.sh
+# Open: http://&lt;this-host-IP&gt;:8300/
+# Stop: pkill -f deploy_tools/wizard.py</code></pre>
+<p>The wizard is designed to <strong>run and stop</strong>: the installation needs the freedom to stop and start services freely (an L2 full reset even destroys the portal itself), so no persistent service is installed. If a persistent instance is genuinely required, create a separate enabled unit and make the wizard support idempotent restarts.</p>
+<h2 id="6-mock-tools">6. Mock Tools</h2>
+<h3 id="61-recording-mockrecorderpy">6.1 Recording: mock/recorder.py</h3>
+<p>Starts an OpenAI-compatible proxy that records the requests and responses of real inference as replay fixtures.</p>
+<div class="tw"><table><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody><tr><td><code>--upstream &lt;url&gt;</code></td><td>Upstream inference endpoint (<code>.../v1</code>)</td></tr><tr><td><code>--port &lt;N&gt;</code></td><td>Port the recording proxy listens on</td></tr><tr><td><code>--outdir &lt;dir&gt;</code></td><td>Fixture output directory</td></tr><tr><td><code>--label &lt;name&gt;</code></td><td>Fixture label, included in the file name</td></tr></tbody></table></div>
+<pre><code>python3 -m mock.recorder --upstream http://&lt;model-host&gt;:8001/v1 \
+  --port 9399 --outdir ./mock/fixtures --label demo</code></pre>
+<p>Before recording, point the orchestrator's model endpoint temporarily at the recording proxy. Passwords and internal addresses in the recorded artifacts are redacted automatically, and the mapping is written to <code>mock/mapping.json</code>.</p>
+<h3 id="62-residue-check-mocksanitizepy">6.2 Residue check: mock/sanitize.py</h3>
+<pre><code># Check a single file or a whole directory (read-only, no modifications)
+python3 -m mock.sanitize --check mock/fixtures</code></pre>
+<p>The exit code is 1 when plaintext password residue is found, so the command can be used directly as a gate in the recording pipeline. <code>--limit &lt;N&gt;</code> controls how many entries are printed per category.</p>
+<h2 id="7-exit-code-conventions">7. Exit Code Conventions</h2>
+<div class="tw"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody><tr><td>0</td><td>Success</td></tr><tr><td>1</td><td>Business failure (criteria not met, residue found, invalid arguments)</td></tr><tr><td>2</td><td>Argument parsing error</td></tr></tbody></table></div>
+<hr>
+<p>← <a href="20-api.html">HTTP API Reference</a> ｜ <a href="22-configuration.html">Configuration Reference</a> →</p>
+<div class="pager"><a href="20-api.html"><span class="lbl">← Previous</span>HTTP API Reference</a><a class="nxt" href="22-configuration.html"><span class="lbl">Next →</span>Configuration Reference</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

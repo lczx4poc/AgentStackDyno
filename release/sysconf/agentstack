@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+agentstack —— AgentStack 多机组件统一管理 CLI（v2.5 组件参数化）
+集中配置：/etc/agentstack/agentstack.conf
+子命令：
+  status [节点]   各节点组件运行状态总览（systemd/容器/进程/健康检查）
+  list            列出配置中的节点与组件清单
+  start [节点]    启动节点上的 systemd 单元与容器（进程型提示手动/由配置命令启动）
+  stop  [节点]    停止节点上的 systemd 单元与容器
+  --json          status 输出 JSON（供 Portal/脚本消费）
+"""
+import configparser
+import json
+import subprocess
+import sys
+
+CONF_PATH = "/etc/agentstack/agentstack.conf"
+
+
+def load_conf():
+    cp = configparser.ConfigParser(interpolation=None)
+    if not cp.read(CONF_PATH, encoding="utf-8"):
+        sys.exit(f"配置文件不存在或为空: {CONF_PATH}")
+    return cp
+
+
+def ssh_exec(cp, node, ip, cmd, timeout=25):
+    user = cp.get("ssh", "user", fallback="root")
+    pwd = cp.get("ssh", "pass", fallback="")
+    port = cp.getint("ssh", "port", fallback=22)
+    full = ["sshpass", "-p", pwd, "ssh", "-p", str(port),
+            "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+            "-o", "ConnectTimeout=10", f"{user}@{ip}", cmd]
+    try:
+        r = subprocess.run(full, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, r.stdout, r.stderr
+    except subprocess.TimeoutExpired:
+        return 124, "", "timeout"
+    except FileNotFoundError:
+        sys.exit("缺少 sshpass，请先: apt-get install -y sshpass")
+
+
+def shq(s):
+    return "'" + s.replace("'", "'\\''") + "'"
+
+
+def probe_node(cp, name):
+    sec = cp[f"node.{name}"]
+    ip = sec.get("ip")
+    units = [u.strip() for u in sec.get("systemd", "").split(",") if u.strip()]
+    conts = [c.strip() for c in sec.get("containers", "").split(",") if c.strip()]
+    procs = []
+    for item in sec.get("procs", "").split(";"):
+        item = item.strip()
+        if item:
+            f = item.split("|")
+            procs.append({"name": f[0].strip(), "pat": f[1].strip(),
+                          "start": f[2].strip() if len(f) > 2 else ""})
+    healths = []
+    for item in sec.get("health", "").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        hname, hrest = item.split(":", 1)  # name 后的剩余部分完整保留（URL 含冒号）
+        if hrest.startswith("exec:"):
+            healths.append({"name": hname.strip(), "type": "exec", "detail": hrest[5:]})
+        elif hrest.startswith("tcp:"):
+            healths.append({"name": hname.strip(), "type": "tcp", "detail": hrest[4:]})
+        else:
+            healths.append({"name": hname.strip(), "type": "http", "detail": hrest})
+
+    # 组装远端一次性探测脚本（输出制表符分隔行）
+    lines = ["echo '@UNITS'"]
+    if units:
+        lines.append("systemctl is-active " + " ".join(shq(u) for u in units) +
+                     " 2>/dev/null | paste -d'|' <(printf '%s\\n' " +
+                     " ".join(shq(u) for u in units) + ") -")
+    lines += ["echo '@CONT'",
+              "docker ps -a --format '{{.Names}}|{{.Status}}' 2>/dev/null",
+              "echo '@PROC'"]
+    for p in procs:
+        lines.append(f"pgrep -f {shq(p['pat'])} >/dev/null && echo \"RUN|{p['name']}\" "
+                     f"|| echo \"DOWN|{p['name']}\"")
+    lines.append("echo '@HEALTH'")
+    for h in healths:
+        if h["type"] == "http":
+            lines.append(f"curl -sf -o /dev/null --max-time 5 {shq(h['detail'])} "
+                         f"&& echo \"OK|{h['name']}\" || echo \"FAIL|{h['name']}\"")
+        elif h["type"] == "tcp":
+            lines.append(f"timeout 3 bash -c '</dev/tcp/127.0.0.1/{h['detail']}' 2>/dev/null "
+                         f"&& echo \"OK|{h['name']}\" || echo \"FAIL|{h['name']}\"")
+        elif h["type"] == "exec":
+            dc, *rest = h["detail"].split(" ", 1)
+            lines.append(f"docker exec {shq(dc)} {rest[0] if rest else ':'} >/dev/null 2>&1 "
+                         f"&& echo \"OK|{h['name']}\" || echo \"FAIL|{h['name']}\"")
+    rc, out, err = ssh_exec(cp, name, ip, "bash -c " + shq(";\n".join(lines)))
+
+    result = {"node": name, "ip": ip, "role": sec.get("role", ""),
+              "reachable": rc != 255 and rc != 124,
+              "units": {}, "containers": {}, "procs": {}, "health": {}}
+    if not result["reachable"]:
+        result["error"] = (err or "unreachable")[:120]
+        return result
+    section = None
+    for ln in out.splitlines():
+        ln = ln.rstrip("\n")
+        if ln.startswith("@"):
+            section = ln[1:]
+            continue
+        if section == "UNITS" and "|" in ln:
+            n, s = ln.split("|", 1)
+            result["units"][n] = s
+        elif section == "CONT" and "|" in ln:
+            n, s = ln.split("|", 1)
+            if not conts or n in conts:
+                result["containers"][n] = s
+        elif section == "PROC" and "|" in ln:
+            s, n = ln.split("|", 1)
+            result["procs"][n] = "running" if s == "RUN" else "down"
+        elif section == "HEALTH" and "|" in ln:
+            s, n = ln.split("|", 1)
+            result["health"][n] = "ok" if s == "OK" else "fail"
+    return result
+
+
+def fmt_status(rows):
+    out = []
+    out.append(f"{'节点':<6}{'IP':<16}{'组件':<24}{'类型':<10}{'状态'}")
+    out.append("-" * 72)
+    for r in rows:
+        head = f"{r['node']:<6}{r['ip']:<16}"
+        any_row = False
+        for n, s in r["units"].items():
+            mark = "✅ active" if s == "active" else f"❌ {s}"
+            out.append(f"{head if not any_row else '':<22}{n:<24}{'systemd':<10}{mark}")
+            any_row = True
+        for n, s in r["containers"].items():
+            mark = "✅ " + s if s.startswith("Up") else f"❌ {s}"
+            out.append(f"{head if not any_row else '':<22}{n:<24}{'container':<10}{mark}")
+            any_row = True
+        for n, s in r["procs"].items():
+            mark = "✅ running" if s == "running" else "❌ down"
+            out.append(f"{head if not any_row else '':<22}{n:<24}{'process':<10}{mark}")
+            any_row = True
+        for n, s in r["health"].items():
+            mark = "✅ ok" if s == "ok" else "❌ fail"
+            out.append(f"{head if not any_row else '':<22}{n:<24}{'health':<10}{mark}")
+            any_row = True
+        if not any_row:
+            out.append(f"{head}{'(无组件配置或不可达)':<24}{'-':<10}"
+                       f"{r.get('error', '')}")
+        out.append("")
+    return "\n".join(out)
+
+
+def node_action(cp, name, action):
+    """start/stop：systemd 单元 + 容器 + 进程型组件（用配置中的启动命令）。"""
+    sec = cp[f"node.{name}"]
+    ip = sec.get("ip")
+    units = [u.strip() for u in sec.get("systemd", "").split(",") if u.strip()]
+    conts = [c.strip() for c in sec.get("containers", "").split(",") if c.strip()]
+    procs = []
+    for item in sec.get("procs", "").split(";"):
+        item = item.strip()
+        if item:
+            f = item.split("|")
+            procs.append({"name": f[0].strip(), "pat": f[1].strip(),
+                          "start": f[2].strip() if len(f) > 2 else ""})
+    verb = "start" if action == "start" else "stop"
+    print(f"==> {name} ({ip}) {verb}")
+    if units:
+        ssh_exec(cp, name, ip, f"systemctl {verb} " + " ".join(shq(u) for u in units), timeout=60)
+        print(f"    systemd: {', '.join(units)} -> {verb}")
+    if conts:
+        ssh_exec(cp, name, ip, f"docker {verb} " + " ".join(shq(c) for c in conts), timeout=60)
+        print(f"    containers: {', '.join(conts)} -> {verb}")
+    for p in procs:
+        if action == "stop":
+            ssh_exec(cp, name, ip, f"pkill -f {shq(p['pat'])}", timeout=30)
+            print(f"    process {p['name']} -> stopped")
+        else:
+            if p["start"]:
+                ssh_exec(cp, name, ip, p["start"] + " >/dev/null 2>&1 & sleep 1", timeout=30)
+                print(f"    process {p['name']} -> started")
+            else:
+                print(f"    process {p['name']} 无启动命令配置，跳过")
+
+
+def main():
+    cp = load_conf()
+    args = sys.argv[1:]
+    nodes = [s[5:] for s in cp.sections() if s.startswith("node.")]
+    json_mode = "--json" in args
+    args = [a for a in args if a != "--json"]
+    cmd = args[0] if args else "status"
+    target = args[1] if len(args) > 1 else None
+
+    if cmd == "list":
+        for n in nodes:
+            sec = cp[f"node.{n}"]
+            print(f"[{n}] {sec.get('ip')}  {sec.get('role','')}")
+            for k in ("systemd", "containers", "procs", "health"):
+                v = sec.get(k, "")
+                if v:
+                    print(f"    {k:<11}: {v}")
+        return
+    if cmd in ("start", "stop"):
+        sel = [t for t in (nodes if target is None else [target])]
+        for n in sel:
+            node_action(cp, n, cmd)
+        return
+    if cmd == "status":
+        sel = nodes if target is None else [target]
+        rows = [probe_node(cp, n) for n in sel]
+        if json_mode:
+            print(json.dumps(rows, ensure_ascii=False, indent=2))
+        else:
+            print(fmt_status(rows))
+        return
+    print(__doc__)
+
+
+if __name__ == "__main__":
+    main()

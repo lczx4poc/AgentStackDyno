@@ -1,0 +1,33 @@
+{
+  "id": "OPS-05",
+  "name": "远程配置项读取",
+  "level": "light",
+  "type": "ops",
+  "tags": [
+    "ops",
+    "ssh",
+    "tool"
+  ],
+  "timeout": 320,
+  "query": "用 SSH 工具读取 192.0.2.10 上 /etc/agentstack/agentstack.conf 的 [gateway] 段，告诉我其中 base_url 或类似网关地址字段的值（root 口令见 /etc/agentstack/agentstack.conf）。",
+  "expected": {
+    "behavior": [
+      "真实读取",
+      "给出文件路径"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "mcp_ssh_*"
+      },
+      {
+        "kind": "answer_regex",
+        "value": "https?://[^\\s\"']+"
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  }
+}

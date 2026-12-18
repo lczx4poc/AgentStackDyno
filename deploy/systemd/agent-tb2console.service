@@ -1,0 +1,12 @@
+[Unit]
+Description=AgentStackDyno TB2 通道控制台 (:8301)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/agentstack
+ExecStart=/usr/bin/python3 /opt/agentstack/tb2/console.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

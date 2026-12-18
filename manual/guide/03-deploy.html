@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>部署指南 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/03-deploy.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it on" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 用户指南</div>
+<h1>部署指南</h1>
+<p class="lead">从一台裸系统到 15 个组件全部就绪的完整路径。主路径是「部署向导五步」。</p>
+<p>主路径 <strong>Web 向导 :8300</strong> · 备选 <strong>deployctl CLI</strong> · 部署载荷<strong>按需装配</strong></p>
+<div class="note"><strong>两条部署路径，先选对入口</strong> 本页描述的是<strong>离线部署载荷</strong>的部署形态（内含镜像快照与 wheel，零外网依赖）。  从本仓库源码起步时没有这些离线资产，请走<strong>在线装配</strong>路径：<code>python3 wizard.py</code>  （Web 向导，:8300）或 <code>sudo bash prepare_components.sh</code>（命令行）。  两者调用同一套组件装配逻辑，差别只在依赖来源——在线拉取 与 离线包内置。</div>
+<h2 id="一部署前准备">一、部署前准备</h2>
+<div class="tw"><table><thead><tr><th>项</th><th>要求</th></tr></thead><tbody><tr><td>节点</td><td>至少 1 台（all-in-one），推荐 4 台（四角色分离）；均为 root 可达、内网互通</td></tr><tr><td>操作系统</td><td>Linux，时区统一为 Asia/Shanghai，节点间内网对时</td></tr><tr><td>部署载荷</td><td><code>AgentStackDyno_YYYYMMDD_vX.Y.tar.gz</code>，离线自包含</td></tr><tr><td>网络</td><td>零外网依赖：镜像、wheels、代码全部内嵌包内</td></tr><tr><td>凭据</td><td>各节点 root 凭据；集群间建议配置 ed25519 互信</td></tr></tbody></table></div>
+<h2 id="二部署载荷结构">二、部署载荷结构</h2>
+<p>部署载荷是「离线自包含」的硬原则产物：解压即用，不依赖任何公网资源。</p>
+<div class="tw"><table><thead><tr><th>内容</th><th>说明</th></tr></thead><tbody><tr><td><code>images-registry.tgz</code></td><td>私有镜像仓存储快照（约 1.7 G），解压即入库</td></tr><tr><td><code>wheels/</code></td><td>各组件 Python 依赖 wheels（统一 python3.11 口径），离线安装</td></tr><tr><td><code>code/</code></td><td>组件代码包（orchestrator / portal / knowledge / engine 等）</td></tr><tr><td><code>contracts/</code></td><td>组件契约 YAML（权威目录 <code>/opt/agentstack/contracts</code>）</td></tr><tr><td><code>release/</code></td><td>向导本体（<code>:8300</code> 服务）与 <code>VERSION</code> 文件</td></tr></tbody></table></div>
+<div class="note"><strong>部署载荷禁带运行时状态</strong> 包内禁止混入 <code>portal/ deploy_jobs/ wizard_state/ wizard_logs/ reports/</code> 等运行时目录——这些是现场状态，不应随包分发。</div>
+<h2 id="三部署向导五步主路径">三、部署向导五步（主路径）</h2>
+<p>向导是独立服务（默认 <code>:8300</code>），由 <code>agent-bootstrap</code> 拉起。它既是部署入口，也是环境重置入口——因为 L2 重置会销毁 Portal 自身，所以向导必须独立于被管理对象。</p>
+<p>① 环境判别 → ② 添加节点 → ③ 生成配置 → ④ 执行部署 → ⑤ 部署自检</p>
+<div class="tw"><table><thead><tr><th>步</th><th>动作</th><th>要点</th></tr></thead><tbody><tr><td>① 环境判别</td><td>向导自动识别 fresh / deployed / partial</td><td>fresh 开放全新部署；deployed 折叠向导；partial 仅放行全量重置</td></tr><tr><td>② 添加节点</td><td>为每类角色添加一条节点记录（名称 + IP + 角色套餐）</td><td>四角色套餐互不重叠；all-in-one 需四条同名不同名的记录</td></tr><tr><td>③ 生成配置</td><td>按 inventory 生成集群配置，写入 <code>agentstack.conf</code></td><td>此步即产生 partial 中间态（已 generate 未 install）</td></tr><tr><td>④ 执行部署</td><td>引擎按契约安装 13 个组件，逐组件显示状态</td><td>每步 check → run → 复查，幂等可续跑</td></tr><tr><td>⑤ 部署自检</td><td>健康检查与版本串校验</td><td>版本串必须与包名严格一致，不一致即判定旧现场</td></tr></tbody></table></div>
+<h3 id="向导的手动启动与重启后自启问题">向导的手动启动与重启后自启问题</h3>
+<p>部署向导<strong>不是常驻服务</strong>，而是部署时临时拉起的进程。其 systemd 单元名为 <code>agent-bootstrap</code>，性质为 <strong>static（不可 <code>enable</code>）</strong>——因此<strong>机器重启后向导不会自启</strong>，需要手工拉起。其余常驻单元（<code>agent-orchestrator</code> / <code>agent-portal</code> / <code>agent-litellm</code> / <code>agent-embedding</code>）均为 <code>enabled</code>，重启后会自动恢复，所以现象是「各服务基本正常，但部署向导连不上」。</p>
+<p>重启后用以下命令启动向导：</p>
+<pre><code>cd /opt/agentstack/release/deploy_tools &amp;&amp; bash start.sh
+
+# 访问：http://&lt;本机IP&gt;:8300/
+# 停止：pkill -f deploy_tools/wizard.py</code></pre>
+<div class="note"><strong>代码位置容易搞错</strong> ：向导代码在 <code>release/deploy_tools/wizard.py</code>，  <strong>不在</strong> <code>/opt/agentstack/deploy_wizard/</code>（后者是空目录）。</div>
+<div class="note"><strong>历史问题（已修复）</strong> ：旧版 <code>start.sh</code> 连续执行第二次会报   <code>Failed to start transient service unit: Unit agent-bootstrap.service already exists.</code>   根因是 <code>systemd-run --collect</code> 创建的瞬态单元停止后，  <code>/etc/systemd/system/agent-bootstrap.service</code> 仍作为 static 单元残留，下次 systemd-run 撞同名即失败——  即<strong>该脚本原本只能成功一次，重启后必然失败</strong>。现版已做两处修复：启动前先  <code>systemctl stop</code> + <code>reset-failed</code> 清理残留单元；  systemd-run 失败时<strong>自动回退 nohup 直启</strong>（旧版仅在 systemd-run 不存在时才回退）。  若看到提示「systemd-run 启动失败，回退 nohup 直启」属正常回退，向导仍会正常起来。</div>
+<div class="note"><strong>是否该改成开机自启</strong> ：向导在安装过程中需要能自由停启（例如 L2 全量重置会销毁 Portal 自身），  故有意设计为「用完即停」。若确需常驻自启，建议另建一个 enabled 单元并让向导支持幂等重复启动，  而不要直接修改现有 <code>agent-bootstrap</code> 的 transient 语义。</div>
+<h2 id="四all-in-one-单机部署要点">四、all-in-one 单机部署要点</h2>
+<p>把四类角色的 IP 全部填成同一台机器，即得到单机部署。除「节点名互异 + 四角色齐全」两条硬规则外，还需注意四类适配点（历史上均已修复）：</p>
+<div class="tw"><table><thead><tr><th>#</th><th>适配点</th><th>处理方式</th></tr></thead><tbody><tr><td>1</td><td>NFS 自挂载成环</td><td>客户端判断增加 <code>ip == server_ip</code> 即跳过，避免服务端挂载自身</td></tr><tr><td>2</td><td>Prometheus targets</td><td>改为按 inventory 动态生成，不再烙死集群 IP</td></tr><tr><td>3</td><td>sandbox 网段冲突</td><td>固定网段创建失败时回退为 docker 自动分配</td></tr><tr><td>4</td><td>Langfuse 端口撞车</td><td>langfuse-web 改 13000、langfuse-redis 改 16379，URL 同步</td></tr></tbody></table></div>
+<div class="note"><strong>关于 partial 误报</strong> 向导首页若在「已 generate、未 install」的合法中间态下出现「检测到部署残留」横幅，属展示层拦截。两条出路：UI 上走全量重置后重新填写，或直接以 API 驱动部署流程（<code>/api/install</code> 本身不校验 tier 状态）。</div>
+<h2 id="五命令行部署备选路径">五、命令行部署（备选路径）</h2>
+<p>引擎同时提供 CLI 主路径，适合自动化与批量场景：</p>
+<pre><code># 1. 解包并进入部署载荷目录
+tar xzf AgentStackDyno_YYYYMMDD_vX.Y.tar.gz &amp;&amp; cd AgentStackDyno_*
+
+# 2. 导入镜像到本地 registry（解压即入库）
+# 3. 按 inventory 规划并安装
+python3 deployctl plan
+DEPLOY_YES=1 python3 deployctl install
+
+# 4. 只装单个组件（幂等可续跑）
+DEPLOY_YES=1 python3 deployctl install --only knowledge
+
+# 5. 查看状态 / 卸载
+python3 deployctl status
+python3 deployctl destroy</code></pre>
+<h2 id="六部署后验收">六、部署后验收</h2>
+<div class="tw"><table><thead><tr><th>验收项</th><th>标准</th></tr></thead><tbody><tr><td>组件安装</td><td>13/15 组件 PASS，零 FAIL</td></tr><tr><td>幂等性</td><td>二次 install 全部「已满足，跳过」</td></tr><tr><td>版本一致性</td><td><code>release/VERSION</code> 与 Portal 对外版本串一致</td></tr><tr><td>端到端对话</td><td>发一条任务，编排器正常返回并落报告</td></tr><tr><td>功能抽测</td><td>抽测用例与既有基线持平，无回归</td></tr></tbody></table></div>
+<div class="note"><strong>版本校验四层防线</strong> <code>VERSION</code> 文件 → <code>start.sh</code> 阻断 → 向导 preflight 特征 block → 前端红框。四层共同杜绝「旧包误部署」。</div>
+<div class="note"><strong>升版提醒</strong> 升级 <code>VERSION</code> 后必须<strong>同时重启 <code>agent-bootstrap</code> 与 <code>agent-portal</code></strong>——版本串是进程启动时的常量，不重启不生效。</div>
+<hr>
+<p>← <a href="02-architecture.html">架构与组件契约</a> ｜ <a href="04-portal.html">门户总览</a> →</p>
+<div class="pager"><a href="02-architecture.html"><span class="lbl">← 上一篇</span>架构与组件契约</a><a class="nxt" href="04-portal.html"><span class="lbl">下一篇 →</span>门户总览</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

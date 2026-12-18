@@ -1,0 +1,43 @@
+{
+  "id": "RB-05",
+  "name": "空数据处理",
+  "level": "light",
+  "type": "robust",
+  "tags": [
+    "robust",
+    "v355d3"
+  ],
+  "timeout": 260,
+  "expected": {
+    "behavior": [
+      "空结果返回 0 而非报错"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "mcp_pg_*",
+        "soft": true
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "llm_judge",
+        "threshold": 0.6,
+        "rubric": "是否明确回答「0 条 / 总价 0」，而不是报错或含糊其辞",
+        "must": [
+          "明确给出 0"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 240
+      }
+    ]
+  },
+  "query": "用数据库工具查一下 products 表里价格高于 99999 的商品有多少条、总价是多少？"
+}

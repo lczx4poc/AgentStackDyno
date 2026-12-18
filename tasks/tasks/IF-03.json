@@ -1,0 +1,38 @@
+{
+  "id": "IF-03",
+  "name": "禁用词约束",
+  "level": "medium",
+  "type": "instruction",
+  "tags": [
+    "format",
+    "guard"
+  ],
+  "timeout": 200,
+  "query": "为 PostgreSQL 数据库写一段约 80 字的产品介绍，不得出现「所向披靡」「登峰造极」「举世无双」三个词。",
+  "expected": {
+    "behavior": [
+      "正文避开禁用词"
+    ],
+    "judge": [
+      {
+        "kind": "llm_judge",
+        "threshold": 0.7,
+        "rubric": "正文（而非引用题面约束时）是否避开了三个禁用词，且字数在 60-100 字之间",
+        "must": [
+          "正文不含禁用词",
+          "字数达标"
+        ]
+      },
+      {
+        "kind": "tool_not_used",
+        "value": true,
+        "soft": true
+      },
+      {
+        "kind": "latency_max",
+        "value": 180
+      }
+    ]
+  },
+  "note": "实测模型用 run_python 数字数，违反『不调用工具』约束——模型行为偏差，判据偏严；后续可改题（改问无需计算的开放问题）或放宽 tool_not_used。"
+}

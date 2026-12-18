@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>可观测性 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/08-observability.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it on" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 用户指南</div>
+<h1>可观测性</h1>
+<p class="lead">可观测性是「敢交付」的前提：每一次任务调用都要能追到链路、每一个性能结论都要有数据背书。</p>
+<h2 id="一观测分析页obs">一、观测分析页（<code>/obs</code>）</h2>
+<p>观测分析页 v3.8 起<strong>不再是单纯的入口聚合</strong>：页内直接渲染核心性能曲线与实时指标卡，五个外部观测入口仍聚合于页内并支持 <strong>SSO 免登录直达</strong>。</p>
+<div class="tw"><table><thead><tr><th>页内区块（v3.8 新增）</th><th>内容</th></tr></thead><tbody><tr><td>节点级曲线</td><td>各节点 CPU / 内存使用率，最近 6 小时、60 秒步长，悬停显示十字线与各节点具体值</td></tr><tr><td>容器级曲线</td><td>按容器名聚合的 CPU / 内存（数据源 cAdvisor），跑重任务时可直接看到沙箱容器 CPU 拉升</td></tr><tr><td>沙箱容器→用户卡</td><td>实时列出各沙箱节点上的用户容器（sandbox-u&lt;账号&gt;）与状态——多用户跑测的直观测度</td></tr><tr><td>LiteLLM 指标卡</td><td>近 24 小时调用量 / token 用量 / 平均延迟（小时曲线 + 按模型分布），数据来自网关 SpendLogs 库</td></tr><tr><td>Langfuse 指标卡</td><td>链路 ingestion 状态与 traces 落库情况（ClickHouse）</td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>入口</th><th>作用</th><th>登录方式</th></tr></thead><tbody><tr><td>Langfuse Dashboard</td><td>调用链路追踪、成本与延迟分析</td><td>SSO 免登录直达</td></tr><tr><td>Grafana</td><td>主机与业务指标可视化看板</td><td>代理认证免登录</td></tr><tr><td>Prometheus</td><td>指标原始数据与告警规则</td><td>直接打开</td></tr><tr><td>Locust</td><td>并发压测发起与实时 RPS 监控</td><td>直接打开</td></tr><tr><td>LiteLLM 网关</td><td>模型路由与用量统计 UI</td><td>SSO 免登录直达</td></tr></tbody></table></div>
+<div class="note"><strong>入口健康状态在总览</strong> 各观测入口的实时健康状态统一显示在「总览」页的「服务健康状态」区，观测分析页只做入口聚合。</div>
+<h2 id="二langfuse-全链路追踪">二、Langfuse 全链路追踪</h2>
+<p>Langfuse v4 以六容器形态部署，是本系统的调用追踪中枢。每次任务调用都会产生一条链路，可下钻到每个节点与每次工具调用。</p>
+<div class="tw"><table><thead><tr><th>项</th><th>说明</th></tr></thead><tbody><tr><td>部署形态</td><td>六容器全栈（web / worker / clickhouse / minio / redis / postgres）</td></tr><tr><td>运行模式</td><td>events_only（traces 端点已下线）</td></tr><tr><td>查链路方式</td><td><code>GET /api/public/v2/observations?name=xxx</code></td></tr><tr><td>典型用途</td><td>看某轮对话的 messages 数组、工具入参与命中结果、各节点耗时</td></tr></tbody></table></div>
+<div class="note"><strong>排查多轮对话的快捷方式</strong> 直接在 Langfuse 看第二轮请求的 <code>messages</code> 数组是否含第一轮内容——这是定位「多轮记忆是否生效」最快的一条证据链。</div>
+<h2 id="三报告体系reportgen">三、报告体系（reportgen）</h2>
+<p>跑测完成后自动生成报告。报告引擎产出七章结构的 HTML 报告，涵盖跑测概览、逐题明细、判据结果、耗时与工具调用统计等。</p>
+<div class="tw"><table><thead><tr><th>项</th><th>说明</th></tr></thead><tbody><tr><td>报告形态</td><td>七章 HTML 报告，可直接在浏览器查看</td></tr><tr><td>访问路径</td><td>报告中心统一列表（测试中心页内锚点），不再跳裸页面</td></tr><tr><td>采集内容</td><td>llm / tool / turns 计时、判据逐条结果、CPU / tokens 回流</td></tr><tr><td>报告隔离</td><td>mock 类报告带 <code>inference_mode</code> 字段，走独立报告类型与标题</td></tr><tr><td>v3.6 指标段（新增）</td><td>回环报告额外含「进程级 CPU 与回放统计」段：编排器 / 网关分进程 CPU 采样（平均核 / 峰值核）、主指标 <code>cpu_ms_per_request</code>、LLM 请求数、回放命中构成与长尾任务 Top3；该段为增量渲染，旧章节编号不动</td></tr><tr><td>多用户执行视图（v3.8）</td><td>跑测时选择用户数 &gt; 1，报告即追加「多用户执行视图」段：按 loadtest 账号统计任务数 / 通过 / 通过率 / 平均耗时</td></tr></tbody></table></div>
+<div class="note"><strong>mock 与真实基线必须分列</strong> mock 推理下通过率恒为 100%，一旦混入正式基线就会摧毁其可信度。因此报告在<strong>物理层隔离</strong>（独立字段 + 独立标题），不靠使用者自觉。v3.6 引入模拟推理服务后，真实能力基线与 mock 确定性基线分列两套指标。</div>
+<h2 id="四指标采集">四、指标采集</h2>
+<p>系统在跑测与压测中采集多维指标，用于回答「需要多少核」这类容量问题：</p>
+<div class="tw"><table><thead><tr><th>类别</th><th>指标</th></tr></thead><tbody><tr><td>CPU</td><td>各级进程 CPU%、整机 CPU、峰值 / 均值核数、CPU ms/request</td></tr><tr><td>系统</td><td>load、上下文切换、GC 次数与耗时、事件循环延迟（asyncio lag）</td></tr><tr><td>数据面</td><td>PG 活跃连接、请求排队深度</td></tr><tr><td>推理面</td><td>LLM 等待累计时长、token 吞吐、node_sec 推理耗时</td></tr><tr><td>沙箱面（v3.8）</td><td>容器级 CPU / 内存（cAdvisor，含 sandbox-u* 用户容器）</td></tr></tbody></table></div>
+<div class="note"><strong>算 CPU 需求不能用均值</strong> Agent 负载呈<strong>短时尖峰</strong>形态（实测均值 0.21 核 / 峰值 7.99 核，相差 38 倍）。必须用「CPU 总量 ÷ 请求数」（CPU ms/request）这类与并发无关的量，并同时报告均值与峰值。</div>
+<h2 id="五压测locust--v29_bench">五、压测（Locust / v29_bench）</h2>
+<p>系统内置梯度压测能力，用于产出「什么配置跑什么规模」的参照结论：</p>
+<ul>
+<li><strong>Locust</strong>：并发压测发起与实时 RPS 监控。</li>
+<li><strong>v29_bench</strong>：任务级梯度画像，产出拐点与容量公式。</li>
+<li>历史结论：多机环境下拐点约 <strong>8 并发</strong>（稳定承载约 0.35 task/s、P95 约 24s）。</li>
+</ul>
+<hr>
+<p>← <a href="07-knowledge.html">知识库</a> ｜ <a href="09-ops.html">运维操作</a> →</p>
+<div class="pager"><a href="07-knowledge.html"><span class="lbl">← 上一篇</span>知识库</a><a class="nxt" href="09-ops.html"><span class="lbl">下一篇 →</span>运维操作</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

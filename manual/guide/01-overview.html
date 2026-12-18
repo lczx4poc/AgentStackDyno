@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>产品定位与能力全景 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/01-overview.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it on" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 用户指南</div>
+<h1>产品定位与能力全景</h1>
+<p class="lead">先建立整体认知：AgentStackDyno 解决什么问题、能力由哪些部分构成、与「平台类」方案的定位差异在哪里。</p>
+<h2 id="一产品定位">一、产品定位</h2>
+<p>AgentStackDyno 的定位是<strong>企业私有化自建场景下的多节点 Agent 平台</strong>。关键词有三个：</p>
+<div class="tw"><table><thead><tr><th>关键词</th><th>含义</th><th>带来的要求</th></tr></thead><tbody><tr><td><strong>企业级</strong></td><td>不是单机玩具，而是有分离部署、可观测、可回滚、可交付的系统</td><td>分层架构、组件契约化、全链路追踪</td></tr><tr><td><strong>私有化</strong></td><td>数据与模型都留在客户内网，零外网依赖</td><td>离线自包含部署载荷、内网镜像仓、本地推理接入</td></tr><tr><td><strong>多节点</strong></td><td>编排、数据、沙箱、观测可分布在多台机器</td><td>inventory 模型、NFS 共享存储、跨节点运维</td></tr></tbody></table></div>
+<div class="note"><strong>一句话概括</strong> 用「组件契约 + 部署引擎 + 图形化向导」三层体系，把一套复杂的 Agent 全栈系统变成<strong>可由部署工程师一次装好、可由运维一键重置、可由业务人员直接使用</strong>的产品。</div>
+<h2 id="二解决什么问题">二、解决什么问题</h2>
+<p>企业要落地 Agent，通常会卡在三类问题上。AgentStackDyno 的设计正是围绕这三类问题展开：</p>
+<ul>
+<li><strong>「装不起来」</strong>——组件多、依赖杂、外网受限。系统提供离线自包含部署载荷，镜像、wheels、代码全部内嵌，向导五步完成 15 组件部署。</li>
+<li><strong>「说不清好不好」</strong>——Agent 效果难量化。系统内置 136 题任务集（含 16 题重任务压测）+ 16 种判据 + 可复现基线（temperature=0），另有 64 题回环测试集与模拟推理服务，可单独压测编排器自身的 CPU 开销。</li>
+<li><strong>「搞坏了回不去」</strong>——环境一旦被改乱就难复原。系统提供 L1 轻量 / L2 全量两档重置，L2 可把整机物理归裸后重新部署。</li>
+</ul>
+<h2 id="三能力全景">三、能力全景</h2>
+<p>系统能力按「八层架构」组织（源自企业级 Agent 分层架构方法论），并由四线分离的物理拓扑承载。</p>
+<h3 id="31-八层能力分层">3.1 八层能力分层</h3>
+<div class="tw"><table><thead><tr><th>层</th><th>职责</th><th>本系统对应实现</th></tr></thead><tbody><tr><td>① 接入与网关层</td><td>统一入口、认证、路由</td><td>Portal（门户 + SSO 免登录）、部署向导</td></tr><tr><td>② 编排层（Agent 内核）</td><td>任务理解、规划、工具调度、回答生成</td><td>LangGraph：plan → execute → answer 的 ReAct 循环</td></tr><tr><td>③ 模型接入与推理层</td><td>模型路由、多上游、用量统计</td><td>LiteLLM 网关；外部推理 <code>your-model-name</code></td></tr><tr><td>④ 工具执行与沙箱层</td><td>代码执行、文件读写、隔离</td><td>sandbox 容器池 + mcp-fs；工具注册表 + bind_tools</td></tr><tr><td>⑤ 检索与知识层</td><td>文档解析、向量检索、知识问答</td><td>knowledge 组件：kbctl + kb_search（pgvector HNSW）</td></tr><tr><td>⑥ 记忆与状态层</td><td>会话状态、业务数据</td><td>PostgreSQL（agentdb / kbdb）+ Redis 会话</td></tr><tr><td>⑦ 可观测层</td><td>追踪、指标、日志、压测</td><td>Langfuse v4 六容器 + Prometheus/Grafana + Locust</td></tr><tr><td>⑧ 治理与交付层</td><td>部署、重置、版本、报告</td><td>契约层 + deployctl + 向导 + reportgen 报告</td></tr></tbody></table></div>
+<h3 id="32-四线分离拓扑">3.2 四线分离拓扑</h3>
+<p>能力分层是逻辑视角；物理上系统按职责拆成四条线，各自独立成节点，互不干扰：</p>
+<ul>
+<li><strong>编排线（agent-01）</strong>——Portal、编排器、LiteLLM 网关、bge embedding、NFS 服务端。系统的「大脑」。</li>
+<li><strong>数据线（agent-02）</strong>——PostgreSQL + pgvector、Redis。业务库 agentdb、向量库 kbdb、会话缓存。</li>
+<li><strong>沙箱线（agent-02b）</strong>——沙箱容器池与执行 runner。代码执行、产物生成的隔离环境。</li>
+<li><strong>观测线（agent-03）</strong>——Langfuse、Prometheus、Grafana、Locust。全链路追踪与压测。</li>
+</ul>
+<h2 id="四技术栈一览">四、技术栈一览</h2>
+<div class="tw"><table><thead><tr><th>领域</th><th>选型</th><th>说明</th></tr></thead><tbody><tr><td>编排框架</td><td>LangGraph</td><td>图节点 plan / execute / answer，同步 invoke 调用</td></tr><tr><td>模型网关</td><td>LiteLLM</td><td>统一 OpenAI 兼容接口，多上游路由与用量统计</td></tr><tr><td>工具协议</td><td>MCP（stdio）</td><td>fs / fetch / pg / kb / ssh 五个 server</td></tr><tr><td>向量检索</td><td>pgvector 0.8.6（HNSW）</td><td>m=16, ef_construction=64, cosine</td></tr><tr><td>Embedding</td><td>bge-small-zh-v1.5（512 维）</td><td>llama-server 提供 <code>/v1/embeddings</code>，纯 CPU</td></tr><tr><td>数据库</td><td>PostgreSQL + Redis</td><td>业务库、向量库、会话缓存</td></tr><tr><td>可观测</td><td>Langfuse v4.43 + Prometheus + Grafana</td><td>events_only 模式，全链路 observation</td></tr><tr><td>部署引擎</td><td>deployctl（纯 Python 自研）</td><td>弃 Ansible，按契约编排组件</td></tr><tr><td>前端</td><td>纯 vanilla HTML/JS</td><td>Portal 单服务内嵌页面，零前端框架依赖</td></tr></tbody></table></div>
+<h2 id="五当前版本状态">五、当前版本状态</h2>
+<ul>
+<li><strong>v4.35</strong>：本手册编写版本</li>
+<li><strong>10 类</strong>：判据 DSL</li>
+<li><strong>15</strong>：组件契约化装配</li>
+<li><strong>64+16 题</strong>：回环 + 重任务</li>
+</ul>
+<ul>
+<li><strong>本手册编写版本：v4.35</strong>（本手册编写时的在役版本）——在 v3.7 多用户与隔离之上，v3.8 完成<strong>集群弹性</strong>（placement 一等公民、「集群伸缩」页运行期扩缩容、扩缩容自动重启 Portal）、<strong>总览大屏化</strong>（分区白卡、类型分布甜甜圈、跑测战绩堆叠柱图）、<strong>多用户可观测闭环</strong>（用户数选择 → 报告多用户视图 → 沙箱容器→用户卡）与<strong>题库治理</strong>（120 题常备 + heavy_tasks 重任务 16 题，题库全量可跑）。</li>
+<li><strong>v3.6 主指标保留：编排器 CPU ms/request</strong>——回环并发档实测为两位数毫秒级，跨并发稳定；配合「峰值核 burst 模型」（均值与峰值差 8~15 倍）做容量外推。</li>
+<li>完整版本演进见仓库根目录的 <code>CHANGELOG.md</code>。</li>
+</ul>
+<h2 id="六与平台类方案的定位差异">六、与「平台类」方案的定位差异</h2>
+<p>项目早期并行研究了两套组合：<strong>组合 A = 自建全栈</strong>（即本系统），<strong>组合 B = 基于 Dify 等平台搭建</strong>。两者的取舍决定了本系统的设计取向：</p>
+<div class="tw"><table><thead><tr><th>维度</th><th>自建全栈（AgentStackDyno）</th><th>平台类（Dify 等）</th></tr></thead><tbody><tr><td>掌控力</td><td>每一层可替换、可观测、可量化</td><td>受平台边界约束，深度定制受限</td></tr><tr><td>私有化</td><td>完全离线自包含，数据不出内网</td><td>依赖平台能力与版本</td></tr><tr><td>可量化</td><td>自带任务集 / 判据 / 参照表，能回答「什么配置跑什么规模」</td><td>测试能力较弱，量化证据需自建</td></tr><tr><td>成本</td><td>建设与维护成本高，需工程能力</td><td>上手快、前期成本低</td></tr></tbody></table></div>
+<div class="note"><strong>说明</strong> 组合 B（Dify）参照线在项目中仅形成文档级对照，未完整部署第二套环境。本手册聚焦组合 A 即 AgentStackDyno 本身。</div>
+<hr>
+<p><a href="02-architecture.html">架构与组件契约</a> →</p>
+<div class="pager"><a class="nxt" href="02-architecture.html"><span class="lbl">下一篇 →</span>架构与组件契约</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

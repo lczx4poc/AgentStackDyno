@@ -1,0 +1,27 @@
+{
+  "id": "LOOP-32",
+  "name": "KB_BlueField3_r12",
+  "level": "light",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "kb"
+  ],
+  "query": "介绍一下 BlueField-3 DPU 的用途。",
+  "timeout": 240,
+  "expected": {
+    "behavior": [
+      "检索 KB"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "mcp_kb_kb_search"
+      },
+      {
+        "kind": "answer_contains",
+        "value": "BlueField"
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "LOOP-37",
+  "name": "DB_客户分组_r17",
+  "level": "medium",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "db"
+  ],
+  "query": "orders 表按客户分组统计订单总金额，告诉我金额最高的客户是哪个。",
+  "timeout": 300,
+  "expected": {
+    "behavior": [
+      "调 DB 工具"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "mcp_pg_query"
+      },
+      {
+        "kind": "answer_regex",
+        "value": "\\S"
+      }
+    ]
+  }
+}

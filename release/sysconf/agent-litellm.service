@@ -1,0 +1,18 @@
+[Unit]
+Description=Agent LiteLLM gateway (:4000)
+After=network.target docker.service
+# v4.1：凭据从单元文件迁到 /etc/agentstack/litellm.env（0600 root:root）。
+# 历史版本把 UI_PASSWORD / DATABASE_URL 直接写在 Environment= 里：随部署载荷分发、
+# 被 `systemctl show` 明文回显、且没有任何轮转余地。
+# 该文件由 prepare_components.sh Stage 5 生成；轮转见 v4.1。
+
+[Service]
+WorkingDirectory=/opt/agentstack/litellm
+EnvironmentFile=/etc/agentstack/litellm.env
+ExecStart=/opt/agentstack/litellm/venv/bin/litellm --config config.yaml --port 4000
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

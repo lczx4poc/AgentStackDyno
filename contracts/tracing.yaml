@@ -1,0 +1,33 @@
+apiVersion: contract/v1
+name: tracing
+version: 1.0.0
+summary: Langfuse v4 观测栈（六容器：web/worker/PG17/ClickHouse/MinIO/Redis，整体单组件内嵌 compose）
+optional: false
+depends: [registry]
+soft_depends: []
+ports:
+  - {port: 3000, bind: 0.0.0.0, proto: tcp, service: web}
+  - {port: 3030, bind: 127.0.0.1, proto: tcp, service: worker}
+  - {port: 9111, bind: 0.0.0.0, proto: tcp, service: minio}
+  - {port: 8123, bind: 127.0.0.1, proto: tcp, service: clickhouse-http}
+healthcheck:
+  type: http
+  target: "http://127.0.0.1:3000/api/public/health"
+  interval: 60s
+config_schema:
+  - {key: LF_PORT, type: int, default: 13000, desc: "web 宿主端口；部署载荷 compose 模板自 v3.5 起即映射 13000:3000（规避 grafana 占 3000）；旧映射 3000 的存量环境（编排节点集群的观测节点）须在 conf [tracing] 段显式设 3000"}
+  - {key: NEXTAUTH_SECRET, type: secret, default: "", desc: "会话密钥"}
+  - {key: LF_ADMIN, type: string, default: admin@agentstack.local, desc: "管理员账号"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: worker
+install:
+  type: compose
+  compose: langfuse_v4（六容器整体编排，版本必须配对：web/worker 同为 v4.43.0）
+destroy: "docker compose -f langfuse_v4 down -v（数据卷处置显式声明）"
+notes: "粒度决议（2026-09-26）：整体 1 个组件，内部六容器由契约内嵌 compose 编排，装卸原子化。web/worker 多容器组件版本必须配对验证。"
+evidence:
+  live_node: agent-03
+  verified: "2026-09-26"
+  containers: [langfuse-langfuse-web-1, langfuse-langfuse-worker-1, langfuse-postgres-1, langfuse-clickhouse-1, langfuse-minio-1, langfuse-redis-1]
+  ports: [13000, 3030, 9111, 8123]  # 模板默认 web 宿主端口=13000；编排节点集群的观测节点为旧映射 3000，以各环境 conf [tracing] LF_PORT 为准

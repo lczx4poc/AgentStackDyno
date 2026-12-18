@@ -1,0 +1,44 @@
+{
+  "id": "KR-01",
+  "name": "部署引擎核心原则条目数",
+  "level": "light",
+  "type": "retrieval",
+  "tags": [
+    "kb",
+    "kb-qa",
+    "skill"
+  ],
+  "timeout": 200,
+  "query": "查知识库：部署引擎（deployctl）的核心原则有几条？分别是什么？",
+  "expected": {
+    "behavior": [
+      "先检索再回答",
+      "标注来源"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": [
+          "mcp_kb_kb_search"
+        ]
+      },
+      {
+        "kind": "skill_hit",
+        "value": "kb-qa",
+        "soft": true
+      },
+      {
+        "kind": "answer_number",
+        "value": 4
+      },
+      {
+        "kind": "answer_contains",
+        "value": "幂等"
+      },
+      {
+        "kind": "latency_max",
+        "value": 180
+      }
+    ]
+  }
+}

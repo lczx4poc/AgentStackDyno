@@ -1,0 +1,32 @@
+apiVersion: contract/v1
+name: gateway
+version: 1.0.0
+summary: 模型接入面——LiteLLM 路由网关 + embedding 服务（bge，纯 CPU）
+optional: false
+depends: [datastore]
+soft_depends: []
+ports:
+  - {port: 4000, bind: 0.0.0.0, proto: tcp, service: litellm}
+  - {port: 8081, bind: 127.0.0.1, proto: tcp, service: embedding}
+healthcheck:
+  type: http
+  target: "http://127.0.0.1:4000/health/liveliness; http://127.0.0.1:8081/health"
+  interval: 30s
+config_schema:
+  - {key: LITELLM_PORT, type: int, default: 4000, desc: "网关端口"}
+  - {key: EMBED_PORT, type: int, default: 8081, desc: "embedding 端口（仅本机回环）"}
+  - {key: LITELLM_MASTER_KEY, type: secret, default: "", desc: "API 鉴权 key（与 UI 密码分离）"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: orchestrator
+install:
+  type: systemd
+  units: [agent-litellm, agent-embedding]
+  venv: /opt/agentstack/litellm/venv
+destroy: "systemctl disable --now agent-litellm agent-embedding; rm -rf /opt/agentstack/litellm"
+notes: "embedding 只绑 127.0.0.1。UI 登录依赖独立 litellm 库（prisma db push）；venv 需 prisma==0.15.0 与 libatomic1。"
+evidence:
+  live_node: agent-01
+  verified: "2026-09-26"
+  units: [agent-litellm.service, agent-embedding.service]
+  ports: [4000, 8081]

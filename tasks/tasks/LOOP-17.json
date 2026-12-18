@@ -1,0 +1,27 @@
+{
+  "id": "LOOP-17",
+  "name": "DB_金额Top3",
+  "level": "medium",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "db"
+  ],
+  "query": "查询 orders 表，告诉我金额最高的前 3 笔订单的编号与金额。",
+  "timeout": 300,
+  "expected": {
+    "behavior": [
+      "调 DB 工具并给出 3 笔"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "mcp_pg_query"
+      },
+      {
+        "kind": "answer_regex",
+        "value": "\\d{3,}"
+      }
+    ]
+  }
+}

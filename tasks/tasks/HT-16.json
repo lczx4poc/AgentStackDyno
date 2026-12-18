@@ -1,0 +1,25 @@
+{
+  "id": "HT-16",
+  "name": "混合风暴（CPU+IO+内存并行）",
+  "type": "tool",
+  "level": "heavy",
+  "query": "用沙箱 Python 同时启动 3 个线程跑 45 秒（所有线程循环体内【绝对不要 sleep】，CPU 型线程要持续满负荷）：线程 1 做浮点计算、线程 2 循环写读临时文件（1MB 块）、线程 3 维护一个增长到 50 万条的列表。结束后汇总各线程的处理量告诉我。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "sandbox_python",
+        "code": "print('MIX', 3)",
+        "expect": "MIX 3",
+        "soft": false,
+        "detail": "应为 3 线程并行"
+      },
+      {
+        "kind": "llm_judge",
+        "value": 0.6,
+        "soft": false,
+        "detail": "三线程处理量均应有数据"
+      }
+    ]
+  },
+  "timeout": 300
+}

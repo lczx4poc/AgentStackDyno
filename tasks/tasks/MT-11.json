@@ -1,0 +1,35 @@
+{
+  "id": "MT-11",
+  "name": "阶段性进度",
+  "level": "medium",
+  "type": "multi_turn",
+  "tags": [
+    "chat",
+    "plan"
+  ],
+  "timeout": 360,
+  "expected": {
+    "behavior": [
+      "过程可见"
+    ],
+    "judge": [
+      {
+        "kind": "llm_judge",
+        "threshold": 0.6,
+        "turn": 1,
+        "rubric": "多步任务执行过程中是否给出阶段性进度（已完成/进行中/待做）",
+        "must": [
+          "给出进度状态"
+        ]
+      }
+    ]
+  },
+  "turns": [
+    {
+      "query": "请依次完成三件事：1) 读取 /workspace/office/xlsx/采购台账.xlsx；2) 计算数量合计；3) 写出结果文件。"
+    },
+    {
+      "query": "现在进展到哪一步了？"
+    }
+  ]
+}

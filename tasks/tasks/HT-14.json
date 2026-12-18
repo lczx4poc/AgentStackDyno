@@ -1,0 +1,30 @@
+{
+  "id": "HT-14",
+  "name": "三表关联统计",
+  "type": "tool",
+  "level": "medium",
+  "query": "读取 /workspace/heavy/data/ 下的 orders.csv（5 万订单）、customers.csv（1 万客户）、products.csv（500 商品），关联统计每个 customer_region 的订单总金额 Top3，告诉我 Top3 的区域与金额。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "answer_number",
+        "value": [
+          3
+        ],
+        "soft": false,
+        "detail": "应输出 Top3 共 3 行"
+      },
+      {
+        "kind": "llm_judge",
+        "value": 0.6,
+        "soft": false,
+        "detail": "应完成三表关联并给出 Top3 区域与金额"
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os, random\nos.makedirs('heavy/data', exist_ok=True)\nrandom.seed(9)\nregions = ['华东','华南','华北','西部']\nwith open('heavy/data/customers.csv','w') as f:\n    f.write('cust_id,cust_name,region\\n')\n    for i in range(10000): f.write('C%05d,客户%d,%s\\n' % (i, i, regions[i%4]))\nwith open('heavy/data/products.csv','w') as f:\n    f.write('prod_id,prod_name,price\\n')\n    for i in range(500): f.write('P%04d,商品%d,%.2f\\n' % (i, i, round(random.uniform(10, 5000), 2)))\nwith open('heavy/data/orders.csv','w') as f:\n    f.write('order_id,cust_id,prod_id,qty\\n')\n    for i in range(50000): f.write('O%06d,C%05d,P%04d,%d\\n' % (i, random.randrange(10000), random.randrange(500), random.randint(1, 9)))\nprint('ready')",
+    "timeout": 240
+  },
+  "timeout": 240
+}

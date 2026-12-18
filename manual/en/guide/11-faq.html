@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FAQ · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/11-faq.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it on" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>FAQ</h1>
+<p class="lead">Pitfalls the project has actually hit, arranged as a troubleshooting table of symptom → root cause → resolution.</p>
+<h2 id="1-deployment-issues">1. Deployment Issues</h2>
+<div class="tw"><table><thead><tr><th>Symptom</th><th>Root cause</th><th>Resolution</th></tr></thead><tbody><tr><td>plan reports "required dependency not deployed: portal → datastore"</td><td>In an all-in-one scenario the records for the four roles share a name, get collapsed, and the data role is lost</td><td>The four node names must all differ; all four role records are required</td></tr><tr><td>The wizard home page shows a "deployment residue detected" banner and the configuration wizard is collapsed</td><td>The legitimate generated-but-not-installed state is misjudged as partial</td><td>Run a full reset from the UI and re-enter the values, or drive the deployment through the API</td></tr><tr><td>nfs-server will not start (RequiresMountsFor cycle)</td><td>In all-in-one the node self-mounts the NFS server at the same IP</td><td>Fixed: the client check now skips when <code>ip == server_ip</code></td></tr><tr><td>The sandbox reports <code>Pool overlaps</code></td><td>The fixed 172.18.0.0/16 conflicts with the observability network</td><td>Fixed: when creating the fixed subnet fails, the system falls back to docker's automatic allocation</td></tr><tr><td>Langfuse port collision</td><td>3000 / 6379 are occupied when everything shares one machine</td><td>Fixed: langfuse-web moved to 13000 and redis to 16379</td></tr><tr><td>Portal still shows the old version after deployment</td><td>The version string is a constant fixed at process startup and the process was not restarted</td><td>After bumping VERSION, restart <code>agent-bootstrap</code> and <code>agent-portal</code> together</td></tr></tbody></table></div>
+<h2 id="2-usage-issues">2. Usage Issues</h2>
+<div class="tw"><table><thead><tr><th>Symptom</th><th>Root cause</th><th>Resolution</th></tr></thead><tbody><tr><td>The second turn "does not know what was said in the first"</td><td>Early versions lacked multi-turn memory (a functional defect)</td><td>Fixed in v3.5; use Langfuse to check whether the second turn's messages contain the first turn's content</td></tr><tr><td>Knowledge base search returns content even for "what's for lunch"</td><td>Low-scoring chunks were not filtered</td><td>The system sets <code>min_score=0.35</code> and returns an explicit "not found" below it; if the problem persists, check the threshold in conf</td></tr><tr><td>A document cannot be found after upload</td><td>The file was never actually ingested, or the format is unsupported</td><td>Confirm the format is one of the five; check the document list to see whether the chunk count is greater than 0; re-uploading the same file is skipped because of sha idempotence</td></tr><tr><td>A PDF yields 0 chunks after ingest</td><td>A scanned file has no text layer</td><td>OCR is not promised in the first release; run OCR first or use a PDF that has a text layer</td></tr><tr><td>The test run button does nothing</td><td>Global mutual exclusion: another test run is already running</td><td>Wait for the current run to finish, or stop it first and then start one</td></tr><tr><td>Artifact file names are truncated</td><td>The side panel is too narrow</td><td>Drag the panel handle to widen it (double-click to reset); artifact rows now use a two-line grid so they never collapse to zero width</td></tr></tbody></table></div>
+<h2 id="3-observability-issues">3. Observability Issues</h2>
+<div class="tw"><table><thead><tr><th>Symptom</th><th>Root cause</th><th>Resolution</th></tr></thead><tbody><tr><td>Langfuse traces endpoint returns 404</td><td>v4 runs in events_only mode and the traces endpoint has been removed</td><td>Use <code>/api/public/v2/observations?name=xxx</code> instead</td></tr><tr><td>A health check returns 200 but the service is actually down</td><td>Another service occupies the port and also returns 200 (a false pass)</td><td>The system now layers identity checks on top; when troubleshooting, confirm that the response headers and body come from the target service</td></tr><tr><td>Average CPU is low but the system is still slow</td><td>Agent load is bursty, so the average badly understates it</td><td>Look at peak core count and CPU ms/request, not the average</td></tr><tr><td>All observability history is gone after an L2 reset</td><td>Monitoring time-series data is outside the destroy retention scope</td><td>Export the data before resetting; an L1 reset backs up the business database to NFS automatically</td></tr></tbody></table></div>
+<h2 id="4-system-settings">4. System Settings</h2>
+<p>System settings (model access, skill management, host credentials, inference mode) now have their own chapter; see <a href="10-settings.html">Chapter 10</a> · System Settings. Operations such as changing the inference endpoint should preferably be completed in System Settings → Model Access (browser UI only, zero SSH); a connectivity self-check (a <code>/v1/models</code> probe) runs before saving, and LiteLLM applies the change live afterwards.</p>
+<div class="note"><strong>Cannot switch back to real inference?</strong> On a freshly deployed environment with an empty PostgreSQL <code>model_endpoints</code> table, switching back to real inference fails (fixed in v3.6): the system restores endpoints automatically from the <code>.bak_inf</code> backup taken before the switch. If it still fails, check whether an endpoint is registered in the Model Access card.</div>
+<h2 id="5-general-troubleshooting-principles">5. General Troubleshooting Principles</h2>
+<ul>
+<li><strong>Evidence first, action second</strong> — locate the root cause with Langfuse traces, health-check results, and ledger state; never change configuration on a guess.</li>
+<li><strong>All features green does not mean it runs</strong> — a grepped feature only proves "the code exists"; an import smoke test, a real startup, and end-to-end verification are still required.</li>
+<li><strong>Empty environments lie</strong> — validating on an empty environment hides idempotence and skip-related defects; always include an environment that carries historical data.</li>
+<li><strong>Layout changes need screenshots</strong> — width and layout changes must be verified against screenshots from a real browser; JS assertions report "intact" incorrectly in zero-width cases.</li>
+</ul>
+<div class="note"><strong>Still stuck?</strong> The full version record is in <code>CHANGELOG.md</code> at the repository root; file new defects as an issue with reproduction steps.</div>
+<hr>
+<p>← <a href="10-settings.html">System Settings</a> ｜ <a href="12-multiuser.html">Multi-user and Isolation</a> →</p>
+<div class="pager"><a href="10-settings.html"><span class="lbl">← Previous</span>System Settings</a><a class="nxt" href="12-multiuser.html"><span class="lbl">Next →</span>Multi-user and Isolation</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operations · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/09-ops.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it on" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>Operations</h1>
+<p class="lead">Environment reset is the undo button for this system: no matter how badly an environment is broken, it can be returned to a clean state and started over.</p>
+<h2 id="1-deployment-and-operations-page-ops-and-cluster-scaling-cluster-scale">1. Deployment and Operations Page (<code>/ops</code>) and Cluster Scaling (<code>/cluster-scale</code>)</h2>
+<p>The Deployment and Operations page of the portal provides two blocks: the environment state card and an outbound entry card for the deployment wizard. The <strong>Cluster Scaling</strong> sub-page in the same sidebar group (new in v3.8) carries runtime scale out and scale in of sandbox nodes.</p>
+<h3 id="11-cluster-scaling-new-in-v38">1.1 Cluster Scaling (New in v3.8)</h3>
+<p>The Cluster Scaling page turns runtime scale out and scale in of sandbox nodes into one-click pipelines:</p>
+<ul>
+<li><strong>Scale out</strong>: entering the IP of a new node triggers an eight-step idempotent pipeline — preflight checks → material distribution → NFS data plane mount → image onboarding (including automatic seeding of missing sandbox images from the central registry) → sandbox component install → observability onboarding (node-exporter and cAdvisor installed and registered as Prometheus targets) → cluster registration → end-to-end acceptance.</li>
+<li><strong>Scale in</strong>: removal runs only after four guardrails (a lower bound on sandbox endpoints, a pool container check, component uninstall, and cleanup of registrations and the data plane) have all passed.</li>
+<li><strong>Immediate display</strong>: the node list and topology on the overview page are injected when the portal starts — once a scaling pipeline finishes it <strong>restarts the portal automatically</strong>, so no manual refresh is needed.</li>
+</ul>
+<h3 id="12-why-the-wizard-is-a-separate-service">1.2 Why the Wizard Is a Separate Service</h3>
+<p>The deployment wizard runs on its own port (<code>:8300</code>) and is not part of the portal. This is an architectural decision: <strong>the manager and the managed must be separate</strong>:</p>
+<ul>
+<li>The wizard is responsible for bringing an environment from a bare system to 13/13, and also for <strong>destroying it back to a bare system</strong>.</li>
+<li>The portal is itself one of the managed objects — an L2 full reset destroys the portal along with everything else.</li>
+<li>If the wizard were embedded through an iframe, the parent page would die first during an L2 reset; during a fresh deployment the portal does not exist yet, so there is nothing to embed into.</li>
+</ul>
+<div class="note"><strong>Zero-coupling design</strong> The outbound entry card keeps the wizard and the portal at zero coupling: reset and deployment never affect each other. The card also shows the wizard health-check endpoint and version number, which makes version drift between the two services easy to spot.</div>
+<h2 id="2-distinguishing-the-three-environment-states">2. Distinguishing the Three Environment States</h2>
+<p>The wizard detects the current environment state automatically, and the portal shows a matching badge at the top of the page:</p>
+<div class="tw"><table><thead><tr><th>State</th><th>Determination</th><th>Permitted operations</th></tr></thead><tbody><tr><td>fresh</td><td>0 ledger entries + conf does not exist + 0 containers</td><td>Fresh deployment wizard</td></tr><tr><td>deployed</td><td>Deployment ledger complete (install has succeeded)</td><td>Daily use; reinstalling requires a reset first</td></tr><tr><td>partial</td><td>0 ledger entries + conf exists (generated but not installed) and similar intermediate states</td><td>Only a full reset is allowed</td></tr></tbody></table></div>
+<h2 id="3-two-reset-tiers">3. Two Reset Tiers</h2>
+<p>The system offers two reset granularities, covering both "clear the data only" and "return the machine to bare metal".</p>
+<h3 id="31-l1-lightweight-reset-minutes">3.1 L1 Lightweight Reset (Minutes)</h3>
+<p>Keeps components and images and clears only business data. Suited to clearing the field before re-running tests:</p>
+<ul>
+<li>Clears all business data: tasks, conversations, reports, knowledge base corpus, and Langfuse observability data.</li>
+<li>Recreates the NFS workspace and rebuilds the databases as empty databases.</li>
+<li>Keeps components, images, configuration, and the release exactly as they are.</li>
+<li>On completion, seed data (skill table, task library, and so on) is <strong>re-seeded</strong> automatically.</li>
+</ul>
+<h3 id="32-l2-full-reset-destroy-back-to-a-bare-system">3.2 L2 Full Reset (Destroy Back to a Bare System)</h3>
+<p>Takes the machine all the way back to bare metal. Suited to verifying the full fresh-deployment loop:</p>
+<ul>
+<li>Destroys all components and cleans up physically: containers, images, data volumes, configuration.</li>
+<li>Removes <code>/opt</code> and the python3.11 environment; keeps chrony, the time zone, SSH trust, and the release itself.</li>
+<li><strong>Backs up</strong> the ledger and configuration to <code>/root/release_backup_&lt;timestamp&gt;</code> before running.</li>
+<li>On completion the wizard returns to the fresh state.</li>
+</ul>
+<div class="note"><strong>L2 is a destructive operation</strong> It requires a second confirmation and the cluster name typed in. Afterwards the portal is gone as well — which is exactly why the wizard must be independent of the portal.</div>
+<h2 id="4-self-checks-after-a-reset">4. Self-checks After a Reset</h2>
+<p>Before redeploying after an L2 wipe back to bare metal, note two historical pitfalls:</p>
+<div class="tw"><table><thead><tr><th>Pitfall</th><th>Symptom</th><th>Handling</th></tr></thead><tbody><tr><td>Wizard transient unit points at deleted files</td><td>After python3.11 is removed the wizard fails with 203/EXEC</td><td>Run <code>start.sh</code> again to start the wizard</td></tr><tr><td>Knowledge base empty after a fresh deployment</td><td>The release ships the corpus but does not ingest it, so KR-family tasks lose points</td><td>Step 7 of the knowledge component, <code>kb-fixtures</code>, ingests it automatically (idempotent)</td></tr></tbody></table></div>
+<h2 id="5-version-upgrades">5. Version Upgrades</h2>
+<ol>
+<li>Copy the new deployment payload to the target node and compare the md5 and version string.</li>
+<li>Before upgrading, running an L1 reset to clear business data is recommended (so old data does not skew the verdict).</li>
+<li>Run the deployment wizard or <code>deployctl install</code>.</li>
+<li><strong>After an upgrade, <code>agent-bootstrap</code> and <code>agent-portal</code> must be restarted</strong> — the version string is a constant fixed at process startup.</li>
+<li>Verify that <code>/api/version</code> matches the package name.</li>
+</ol>
+<div class="note"><strong>Idempotence is the basis of upgrades</strong> Every install step in the engine decides whether it has already been applied based on <strong>content and directories</strong>. An upgrade can therefore update only what changed, and a second install reporting "already satisfied, skipping" is proof of genuine idempotence.</div>
+<h2 id="6-system-settings">6. System Settings</h2>
+<p>System settings are split into separate pages by function (second-level sidebar entries: <strong>Model Access</strong> <code>/settings</code>, <strong>Skill Management</strong> <code>/skills</code>, <strong>User Management</strong> <code>/users</code>). See <a href="10-settings.html">Chapter 10</a> · System Settings. Switching the inference mode restarts the gateway (about 40–60 seconds) and is therefore a heavy operation, treated on the same level as the version upgrades and environment resets in this chapter — confirm that no test run or conversation is in progress before switching.</p>
+<h2 id="7-mcp-services-operating-them-after-the-v43-service-split">7. MCP Services (Operating Them After the v4.3 Service Split)</h2>
+<p>Since v4.3 the five MCP servers no longer hang under the orchestrator process tree; each is its own systemd service. At startup the orchestrator resolves them through the registry by <strong>tool capability</strong>, and if one server goes offline at runtime only its own tools are affected — it does not take the other four down with it.</p>
+<div class="tw"><table><thead><tr><th>Service</th><th>Unit / port</th><th>Tool count</th><th>Upstream</th></tr></thead><tbody><tr><td>kb</td><td><code>agent-kb-mcp</code> · 9303</td><td>1</td><td>Local embedding + vector search</td></tr><tr><td>fs</td><td><code>agent-mcp-fs</code> · 9304</td><td>14</td><td>mcp-server-filesystem (node20)</td></tr><tr><td>pg</td><td><code>agent-mcp-pg</code> · 9305</td><td>1</td><td>mcp-server-postgres (<strong>read-only</strong> DSN)</td></tr><tr><td>fetch</td><td><code>agent-mcp-fetch</code> · 9306</td><td>1</td><td>mcp-server-fetch (litellm venv)</td></tr><tr><td>ssh</td><td><code>agent-mcp-ssh</code> · 9307</td><td>15</td><td>mcp-ssh 0.2.7 (standalone venv)</td></tr></tbody></table></div>
+<h3 id="71-three-self-check-commands">7.1 Three Self-check Commands</h3>
+<pre><code>systemctl status agent-mcp-fs --no-pager                  # is the unit running
+curl -s http://127.0.0.1:9304/health                      # are the bridge and its upstream ready
+cd /opt/agentstack &amp;&amp; python3 -m engine.registry list      # is this machine registered in the registry</code></pre>
+<div class="note"><strong>Criterion: ppid must be 1</strong> Take the PID from <code>systemctl show agent-mcp-fs -p MainPID --value</code> and look at its parent process. A parent of 1 is what proves the server is genuinely service-based; if the parent is the orchestrator, the server is still inside the process tree (most likely <code>mcp_config.json</code> was written back in the <code>command</code> form).</div>
+<h3 id="72-what-happens-when-one-is-stopped">7.2 What Happens When One Is Stopped</h3>
+<div class="tw"><table><thead><tr><th>Operation</th><th>Symptom</th><th>Blast radius</th></tr></thead><tbody><tr><td>Stop the service, then restart the orchestrator</td><td>The log shows <code>[mcp] &lt;name&gt; attach failed (isolated)</code> and the other servers mount normally</td><td>Only that server's tools are unavailable</td></tr><tr><td>Stop the service while running</td><td>The model receives a readable error text and the session does not crash</td><td>That tool call fails; everything else continues as usual</td></tr><tr><td>Registry heartbeat times out</td><td>After the 45-second TTL the entry turns <code>down</code> and the orchestrator connects directly through <code>fallback.url</code></td><td>If the process is still alive, the direct connection restores service</td></tr></tbody></table></div>
+<p>Recovery is always <code>systemctl restart agent-mcp-&lt;name&gt;</code>; the bridge reconnects to its upstream and re-registers automatically, without restarting the orchestrator.</p>
+<h3 id="73-reverting-to-the-stdio-form-available-for-one-release-cycle">7.3 Reverting to the stdio Form (Available for One Release Cycle)</h3>
+<p>The orchestrator supports three connection forms: <code>service</code>, <code>url</code>, and <code>command</code>. To fall back temporarily to process-tree mode, change the relevant server in <code>orchestrator/app/mcp_config.json</code> back to <code>{"command": "...", "args": [...]}</code> and restart the orchestrator; the v4.3 upgrade left a backup of the original stdio configuration, which can be restored directly for comparison.</p>
+<div class="note"><strong>Where the credentials live</strong> The read-only pg DSN exists only in <code>/etc/agentstack/mcp-services.env</code> (<code>0600</code>) and is injected by systemd through <code>EnvironmentFile</code>; neither the repository nor the unit files ever contain a password. After rotating the password, run <code>systemctl restart agent-mcp-pg</code>.</div>
+<hr>
+<p>← <a href="08-observability.html">Observability</a> ｜ <a href="10-settings.html">System Settings</a> →</p>
+<div class="pager"><a href="08-observability.html"><span class="lbl">← Previous</span>Observability</a><a class="nxt" href="10-settings.html"><span class="lbl">Next →</span>System Settings</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

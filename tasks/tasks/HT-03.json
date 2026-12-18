@@ -1,0 +1,25 @@
+{
+  "id": "HT-03",
+  "name": "SHA256 迭代哈希（CPU 持续）",
+  "type": "tool",
+  "level": "heavy",
+  "query": "用沙箱 Python 对 1MB 的随机字节块连续做 30000 次 SHA256 哈希（每次以上一次摘要为输入），告诉我最终摘要的前 16 个十六进制字符和耗时秒数。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "sandbox_python",
+        "code": "print('ITER', 30000)",
+        "expect": "ITER 30000",
+        "soft": false,
+        "detail": "迭代次数应为 30000"
+      },
+      {
+        "kind": "llm_judge",
+        "value": 0.6,
+        "soft": false,
+        "detail": "应给出 16 位十六进制摘要与耗时"
+      }
+    ]
+  },
+  "timeout": 240
+}

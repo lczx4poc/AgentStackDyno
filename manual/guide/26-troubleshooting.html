@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>排障手册 · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/26-troubleshooting.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it on" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 开发者参考</div>
+<h1>排障手册</h1>
+<p class="lead"><strong>模型迟迟不出字</strong>　先确认 <code>inference_mode</code>。若停留在 <code>mock</code> 但 mock 服务没起，</p>
+<p>本文按<strong>症状</strong>组织，每节给出判定路径与取证命令。与 <a href="11-faq.html">常见问题</a> 的分工是：FAQ 回答 「这个功能怎么用」，本文回答「它坏了，先看哪里」。</p>
+<h2 id="一通用取证顺序">一、通用取证顺序</h2>
+<p>任何故障都先用这五条把范围缩小，再进具体章节。</p>
+<pre><code># 1. 版本对不对
+curl -s http://127.0.0.1:8200/api/version
+
+# 2. 三个服务活着吗
+systemctl is-active agent-portal agent-orchestrator agent-litellm
+
+# 3. 编排器依赖就绪吗
+curl -s http://127.0.0.1:8000/health/ready
+
+# 4. 组件登记一致吗
+python3 -m engine.registry list
+
+# 5. 最近报错
+journalctl -u agent-orchestrator -n 80 --no-pager
+journalctl -u agent-portal -n 80 --no-pager</code></pre>
+<h2 id="二页面打不开">二、页面打不开</h2>
+<div class="tw"><table><thead><tr><th>现象</th><th>先查</th><th>处置</th></tr></thead><tbody><tr><td>浏览器连不上 <code>:8200</code></td><td><code>ss -ltnp \| grep 8200</code></td><td>进程不在 → <code>systemctl restart agent-portal</code>；端口被占 → 改 <code>PORT</code> 环境变量</td></tr><tr><td>打开是白屏</td><td>浏览器控制台报错</td><td>静态资源 404 多为版本不匹配，重启门户；仍白屏看 <code>/api/health</code> 是否 200</td></tr><tr><td>登录后一直跳回登录页</td><td>会话 Cookie 未写入</td><td>检查浏览器是否禁用 Cookie；反向代理需透传 <code>Set-Cookie</code></td></tr><tr><td>验证码不显示</td><td><code>/api/captcha/new</code> 报错</td><td>看门户日志；多为字体缺失导致绘图失败</td></tr></tbody></table></div>
+<h2 id="三任务调用返回-401">三、任务调用返回 401</h2>
+<p>编排器 <code>/task</code> 强制校验 <code>X-Internal-Token</code>，缺头或值不符一律 401。</p>
+<pre><code># 确认配置里的令牌
+grep -A2 &#x27;^\[orchestrator\]&#x27; /etc/agentstack/agentstack.conf | grep internal_token
+
+# 手工验证
+curl -s -o /dev/null -w &#x27;%{http_code}\n&#x27; -X POST http://127.0.0.1:8000/task \
+  -H &quot;Content-Type: application/json&quot; -H &quot;X-Internal-Token: &lt;令牌&gt;&quot; \
+  -d &#x27;{&quot;query&quot;:&quot;ping&quot;}&#x27;</code></pre>
+<p>门户侧全部 401 的常见根因：<strong>手工改过 <code>internal_token</code> 但只重启了一个服务</strong>。两处必须一致。</p>
+<h2 id="四任务能提交但没有回答">四、任务能提交但没有回答</h2>
+<p>按链路顺序排查，每一跳都能独立验证。</p>
+<div class="tw"><table><thead><tr><th>跳</th><th>验证</th><th>失败处置</th></tr></thead><tbody><tr><td>门户 → 编排器</td><td><code>curl /health/ready</code></td><td>依赖未就绪，看返回体里哪项 false</td></tr><tr><td>编排器 → 网关</td><td><code>curl http://127.0.0.1:4000/health/liveliness</code></td><td><code>systemctl restart agent-litellm</code>（重启后热身约 35 秒）</td></tr><tr><td>网关 → 模型后端</td><td>门户「系统配置 → 模型接入 → 自检」</td><td>端点不可达或 api_key 错</td></tr><tr><td>编排器 → 工具</td><td><code>journalctl -u agent-orchestrator \| grep '\[mcp\]'</code></td><td>出现「挂接失败（已隔离）」说明该工具被隔离，功能降级但不致命</td></tr></tbody></table></div>
+<div class="note">对话会一直等待。门户「系统配置 → 推理模式」可切回真实推理。</div>
+<h2 id="五沙箱任务全部超时">五、沙箱任务全部超时</h2>
+<div class="tw"><table><thead><tr><th>检查</th><th>命令</th><th>判据</th></tr></thead><tbody><tr><td>沙箱 runner 活着</td><td><code>curl http://127.0.0.1:8100/docs</code></td><td>应返回 HTML</td></tr><tr><td>容器池有余量</td><td><code>docker ps \| grep sandbox \| wc -l</code></td><td>接近 <code>max_containers</code> 时新任务排队</td></tr><tr><td>单容器资源够不够</td><td><code>docker stats --no-stream</code></td><td>CPU 打满 100% 说明配额不足，重任务题尤甚</td></tr><tr><td>镜像存在</td><td><code>docker images \| grep agent-sandbox</code></td><td>缺失则 <code>docker build -t agent-sandbox:py311-v25 sandbox/</code></td></tr></tbody></table></div>
+<p><code>heavy_tasks</code> 套件本身就会把沙箱 CPU 拉满，超时阈值要按最坏情况给。若只有重任务题超时， 优先调 <code>[sandbox_pool] cpu_cores</code> 而非怀疑系统。</p>
+<h2 id="六知识库检索为空">六、知识库检索为空</h2>
+<pre><code># 库里有东西吗
+python3 knowledge/kbctl.py list --json | head
+
+# 嵌入服务活着吗
+curl -s http://127.0.0.1:8081/health
+
+# 直接检索验证
+python3 knowledge/kbctl.py search &quot;任意关键词&quot; -k 3</code></pre>
+<p>常见原因：库是空的（默认空库，需先上传语料）、<code>min_score</code> 阈值过高（默认 0.35）、 嵌入服务未起或模型文件 md5 不符。</p>
+<h2 id="七跑测启动就被拒">七、跑测启动就被拒</h2>
+<div class="tw"><table><thead><tr><th>提示</th><th>原因</th><th>处置</th></tr></thead><tbody><tr><td>已有跑测在进行</td><td>全局互斥锁</td><td>等当前跑测结束，或到「运行监控」取消</td></tr><tr><td>套件不存在</td><td><code>--suite</code> 用了错误名称</td><td><code>python3 tasks/taskrun.py list</code> 看实际套件名</td></tr><tr><td>题目文件缺字段</td><td>任务 JSON 结构不合法</td><td><code>python3 tasks/taskrun.py show &lt;ID&gt;</code> 看解析结果</td></tr></tbody></table></div>
+<h2 id="八报告看不到">八、报告看不到</h2>
+<p>报告落盘在 <code>reports/</code> 目录，门户从目录直读。</p>
+<pre><code>ls -lt reports/ | head</code></pre>
+<ul>
+<li>报告没生成：跑测用了 <code>--no-report</code>，或跑测中断。</li>
+<li>列表有、点开空白：多为报告文件被移动或名字含特殊字符。</li>
+<li>跑测完成但报告归属错乱：<code>--vusers</code> 模式下报告会带多用户视图，按用户拆分属正常现象。</li>
+</ul>
+<h2 id="九升级后行为异常">九、升级后行为异常</h2>
+<pre><code># 版本串三处必须一致
+cat /opt/agentstack/VERSION
+curl -s http://127.0.0.1:8200/api/version
+python3 -c &quot;import sys; sys.path.insert(0,&#x27;orchestrator/app&#x27;); print(open(&#x27;orchestrator/VERSION&#x27;).read().strip())&quot;</code></pre>
+<p>版本串不一致是升级残留最常见的表现。装配自检会做严格比对，手工升级容易漏。</p>
+<p>schema 迁移未执行也会导致「字段找不到」类错误：</p>
+<pre><code>ls /opt/agentstack/migrations/
+# 按目录内顺序手工补跑缺失的迁移，或重新执行装配脚本</code></pre>
+<h2 id="十两档重置的选择">十、两档重置的选择</h2>
+<p>改到没法收拾时，按影响面选重置档位，而不是逐个服务重启。</p>
+<div class="tw"><table><thead><tr><th>档位</th><th>做什么</th><th>耗时</th><th>适用</th></tr></thead><tbody><tr><td>L1 轻量</td><td>清运行时状态：容器、卷、日志、job 目录，保留代码与配置</td><td>分钟级</td><td>环境被跑测或调试弄脏</td></tr><tr><td>L2 全量</td><td>物理归裸后重新部署：清 <code>/etc/agentstack</code>、<code>/opt/agentstack</code>、镜像、单元</td><td>小时级</td><td>配置被改乱、组件版本错位</td></tr></tbody></table></div>
+<p><strong>L2 会销毁门户自身</strong>，向导据此设计为「用完即停」，不要指望它常驻。详见 <a href="09-ops.html">运维操作</a> 第三节。</p>
+<h2 id="十一提问前请准备">十一、提问前请准备</h2>
+<p>提交问题时附上以下四项，能省掉一轮往复：</p>
+<ol>
+<li>版本串（三处）+ 部署形态（单机 / 四节点）。</li>
+<li><code>curl /health/ready</code> 的完整返回。</li>
+<li>相关服务最近 80 行日志（<code>journalctl -u &lt;unit&gt; -n 80</code>）。</li>
+<li>复现步骤与期望结果、实际结果。</li>
+</ol>
+<hr>
+<p>← <a href="25-security.html">安全模型</a> ｜ <a href="../index.html">返回中文文档首页</a></p>
+<div class="pager"><a href="25-security.html"><span class="lbl">← 上一篇</span>安全模型</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

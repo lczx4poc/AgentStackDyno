@@ -1,0 +1,11 @@
+-- +migration:dbs agentdb,kbdb,agentdb_main,agentdb_rag
+-- 0001_baseline —— v3.8 现状标记（空迁移，故意不写 DDL）
+--
+-- 存量库的表结构来自 deploy/sql/<db>-schema.sql 全量 dump，没有版本台账。
+-- 直接跑 0002 之后的增量会因为"表已存在"失败，所以首次升级必须先执行：
+--
+--     python3 -m engine.migrate baseline --at 0001
+--
+-- 它会为本文件及更早的版本登记台账行（name 前缀 baseline:）。
+-- 本文件永不修改：它的校验和是"这个库从哪一版接上来的"凭据。
+SELECT 1;

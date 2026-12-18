@@ -1,0 +1,42 @@
+apiVersion: contract/v1
+name: registry
+version: 1.0.0
+summary: 镜像仓库（docker-registry 宿主包纳管，内网镜像分发管道；部署载荷自包含原则下的唯一镜像分发路径）
+optional: true
+default_from: v3.1
+depends: []
+soft_depends: []
+install:
+  type: host-package
+  note: "宿主机 apt 包/dpkg 离线安装（部署载荷 debs 自带），systemd 托管；不使用容器方式运行 registry 自身"
+ports:
+  - {port: 5000, bind: 0.0.0.0, proto: tcp, service: registry}
+healthcheck:
+  type: http_auth
+  target: "http://127.0.0.1:5000/v2/"
+  expect: "200（带 Basic Auth 凭证）"
+  interval: 30s
+config_schema:
+  - {key: REGISTRY_USER, type: string, default: "agentstack", desc: "push/pull 鉴权用户"}
+  - {key: REGISTRY_PASSWORD, type: string, desc: "鉴权口令（部署时生成或由配置注入，不入契约明文）"}
+  - {key: REGISTRY_STORAGE_ROOT, type: string, default: "/var/lib/docker-registry", desc: "镜像存储根目录"}
+  - {key: RELEASE_DIR, type: string, default: "/opt/agentstack/release", desc: "部署载荷根目录（images/ 与 debs/ 所在）"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: orchestrator
+destroy: "systemctl disable --now docker-registry；镜像数据默认保留，显式清理需 rm -rf /var/lib/docker-registry（属销毁性操作，向导须二次确认）"
+notes: >
+  定位（用户 2026-09-26 定调）：部署载荷自包含是硬原则，registry 仅作内网分发管道——
+  部署载荷 tar → 控制节点 docker load → push 内网 registry → 各节点 pull，全链路内网，
+  禁止运行时从外网拉取镜像。GitHub 开源件不入部署载荷时须版本约束三件套：
+  锁定 commit/tag + 指定验证渠道 + sha256 指纹。
+  对网段零干扰：被动服务 + 显式寻址 + 鉴权拦截，无广播/发现机制。
+  注意项：分发占本机磁盘（现役镜像约 1.7G）；HTTP 明文 + Basic Auth 仅限内网隔离环境，
+  跨网段使用需上 TLS（v3.1 实现检查项）。
+evidence:
+  live_node: 四节点各自均有实例（宿主包安装，非容器）
+  verified: "2026-09-26"
+  process: "/usr/bin/docker-registry serve /etc/docker/registry/config.yml（docker- 用户，systemd 单元 enabled）"
+  version: "docker-registry 2.8.0+ds1-4"
+  storage: "/var/lib/docker-registry（现役近乎空，镜像实际走复原包 docker load 分发）"
+  auth: "htpasswd 鉴权已启用（/v2/ 匿名访问返回 UNAUTHORIZED）"

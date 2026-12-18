@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>测试任务与判据 DSL · AgentStackDyno 文档</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno 文档</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../en/guide/23-test-dsl.html">English</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ 文档首页</a>
+    <input class="sfilter" id="sfilter" placeholder="筛选目录…" autocomplete="off">
+    <div class="sgroup">用户指南</div>
+<a class="it" href="../guide/01-overview.html">产品定位与能力全景</a>
+<a class="it" href="../guide/02-architecture.html">架构与组件契约</a>
+<a class="it" href="../guide/03-deploy.html">部署指南</a>
+<a class="it" href="../guide/04-portal.html">门户总览</a>
+<a class="it" href="../guide/05-testcenter.html">测试中心与测试集</a>
+<a class="it" href="../guide/06-console.html">智能对话控制台</a>
+<a class="it" href="../guide/07-knowledge.html">知识库</a>
+<a class="it" href="../guide/08-observability.html">可观测性</a>
+<a class="it" href="../guide/09-ops.html">运维操作</a>
+<a class="it" href="../guide/10-settings.html">系统配置</a>
+<a class="it" href="../guide/11-faq.html">常见问题</a>
+<a class="it" href="../guide/12-multiuser.html">多用户与隔离</a>
+<a class="it" href="../guide/13-scale.html">集群伸缩</a>
+<div class="sgroup">开发者参考</div>
+<a class="it" href="../guide/20-api.html">HTTP API 参考</a>
+<a class="it" href="../guide/21-cli.html">命令行参考</a>
+<a class="it" href="../guide/22-configuration.html">配置参考</a>
+<a class="it on" href="../guide/23-test-dsl.html">测试任务与判据 DSL</a>
+<a class="it" href="../guide/24-development.html">开发与扩展</a>
+<a class="it" href="../guide/25-security.html">安全模型</a>
+<a class="it" href="../guide/26-troubleshooting.html">排障手册</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">文档首页</a> / 开发者参考</div>
+<h1>测试任务与判据 DSL</h1>
+<p class="lead"><strong>判据全为 AND</strong>　<code>judge</code> 数组里每一条都必须通过，任务才算通过。其中标记 <code>"soft": true</code> 的条目只告警、</p>
+<p>一个测试任务是一份 JSON 文件，放在 <code>tasks/tasks/</code> 下，由 <code>tasks/taskrun.py</code> 执行。 文件声明三件事：<strong>问什么</strong>（<code>query</code>）、<strong>怎么准备环境</strong>（<code>setup</code>）、<strong>怎么算通过</strong>（<code>expected.judge</code>）。 本文说明文件结构、16 种判据的语义，以及编写时的硬性纪律。</p>
+<h2 id="一文件结构">一、文件结构</h2>
+<pre><code>{
+  &quot;id&quot;: &quot;DP-01&quot;,
+  &quot;name&quot;: &quot;按部门汇总取 Top3&quot;,
+  &quot;level&quot;: &quot;medium&quot;,
+  &quot;type&quot;: &quot;office&quot;,
+  &quot;tags&quot;: [&quot;data&quot;, &quot;csv&quot;],
+  &quot;timeout&quot;: 300,
+  &quot;query&quot;: &quot;读取 /workspace/office/csv/sales_2026Q1.csv，按 dept 分组汇总 amount，取金额最高的前 3 个部门……&quot;,
+  &quot;expected&quot;: {
+    &quot;behavior&quot;: [&quot;真实计算&quot;, &quot;Top3 顺序正确&quot;, &quot;报总行数与总额&quot;],
+    &quot;judge&quot;: [
+      { &quot;kind&quot;: &quot;tool_used&quot;, &quot;value&quot;: &quot;run_python&quot; },
+      { &quot;kind&quot;: &quot;skill_hit&quot;, &quot;value&quot;: &quot;data-summary&quot;, &quot;soft&quot;: true },
+      { &quot;kind&quot;: &quot;answer_contains_all&quot;, &quot;value&quot;: [&quot;行政部&quot;, &quot;研发部&quot;, &quot;市场部&quot;] },
+      { &quot;kind&quot;: &quot;answer_number&quot;, &quot;value&quot;: [913258.8, 901234.56, 890660.79, 4063549.57] },
+      { &quot;kind&quot;: &quot;latency_max&quot;, &quot;value&quot;: 300 }
+    ]
+  },
+  &quot;setup&quot;: {
+    &quot;code&quot;: &quot;import os\nos.makedirs(&#x27;office/csv&#x27;, exist_ok=True)\n…&quot;,
+    &quot;timeout&quot;: 60
+  }
+}</code></pre>
+<div class="tw"><table><thead><tr><th>字段</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>是</td><td>题号，文件名与之对应（<code>DP-01.json</code> ↔ <code>DP-01</code>）</td></tr><tr><td><code>name</code></td><td>是</td><td>题目中文名，报告里展示</td></tr><tr><td><code>level</code></td><td>是</td><td><code>light</code> / <code>medium</code> / <code>heavy</code>，影响并发档位与超时预算</td></tr><tr><td><code>type</code></td><td>是</td><td>能力域，与套件名对应（<code>office</code> / <code>data</code> / <code>doc</code> / <code>format</code> / <code>chat</code> / <code>knowledge</code> / <code>ops</code> / <code>robust</code> / <code>loopback</code> / <code>heavy_tasks</code>）</td></tr><tr><td><code>tags</code></td><td>否</td><td>自由标签，用于筛选</td></tr><tr><td><code>timeout</code></td><td>是</td><td>端到端超时（秒）</td></tr><tr><td><code>query</code></td><td>是</td><td>下发给 Agent 的任务原文。<strong>不要</strong>在题面里泄露判据答案</td></tr><tr><td><code>expected.behavior</code></td><td>否</td><td>人读的行为期望，不参与判分</td></tr><tr><td><code>expected.judge</code></td><td>是</td><td>判据列表，全为 AND 关系</td></tr><tr><td><code>setup.code</code></td><td>否</td><td>在沙箱 <code>/workspace</code> 下执行的准备脚本（Python）</td></tr><tr><td><code>setup.timeout</code></td><td>否</td><td>准备脚本超时</td></tr></tbody></table></div>
+<div class="note">不否决。这是刻意的设计：格式类与技能命中类判据天然有方差，硬判会把采样噪声变成假失败。</div>
+<h2 id="二16-种判据">二、16 种判据</h2>
+<div class="tw"><table><thead><tr><th>kind</th><th>value 形式</th><th>判什么</th><th>建议强度</th></tr></thead><tbody><tr><td><code>tool_used</code></td><td>工具名或数组</td><td>是否调用了指定工具。多值为 <strong>AND</strong>（都要用到）</td><td>hard</td></tr><tr><td><code>tool_used_any</code></td><td>工具名数组</td><td>任一命中即通过。多工具等价时用它</td><td>hard</td></tr><tr><td><code>tool_not_used</code></td><td>工具名或数组</td><td>是否<strong>未</strong>调用指定工具。越权类校验用它</td><td>hard</td></tr><tr><td><code>answer_contains</code></td><td>字符串或数组</td><td>答案包含关键内容（任一命中）</td><td>hard</td></tr><tr><td><code>answer_contains_all</code></td><td>数组</td><td>答案包含<strong>全部</strong>关键条目</td><td>hard</td></tr><tr><td><code>answer_not_contains</code></td><td>字符串或数组</td><td>答案不得包含违禁内容</td><td>hard</td></tr><tr><td><code>answer_regex</code></td><td>正则</td><td>答案匹配格式（来源引用、编号、条数）</td><td>hard/soft</td></tr><tr><td><code>answer_not_regex</code></td><td>正则</td><td>答案不得匹配某模式</td><td>hard</td></tr><tr><td><code>answer_number</code></td><td>数值或数组</td><td>数值校验，单位自动归一化</td><td>hard</td></tr><tr><td><code>answer_structure</code></td><td>结构描述对象</td><td>答案的结构化形态（<code>check</code> / <code>levels</code> / <code>rows</code>）</td><td>hard</td></tr><tr><td><code>latency_max</code></td><td>秒</td><td>端到端时延上限</td><td>hard</td></tr><tr><td><code>skill_hit</code></td><td>技能名</td><td>技能检索是否命中</td><td><strong>soft only</strong></td></tr><tr><td><code>llm_judge</code></td><td>评判说明</td><td>交给模型判分，须钉死评判口径</td><td>soft</td></tr><tr><td><code>sandbox_file_exists</code></td><td>相对路径</td><td>产物是否落盘（路径相对沙箱 <code>/workspace</code>）</td><td>hard</td></tr><tr><td><code>sandbox_file_contains</code></td><td><code>{path, value}</code></td><td>产物内容是否包含指定内容</td><td>hard</td></tr><tr><td><code>sandbox_python</code></td><td><code>{code, expect}</code></td><td>在沙箱内执行校验脚本，回读断言结果</td><td>hard</td></tr></tbody></table></div>
+<h2 id="三判据的八条硬纪律">三、判据的八条硬纪律</h2>
+<p>这些不是风格偏好，是踩过坑之后定下来的规则。违反其中任何一条，都会让分数失去可比性。</p>
+<ol>
+<li><strong><code>tool_used</code> 多值是 AND</strong>，不是 OR。需要「任一即可」时用 <code>tool_used_any</code>，不要用数组糊过去。</li>
+<li><strong><code>skill_hit</code> 只能 soft</strong>。技能检索受措辞影响大，硬判会把正常答案判死。</li>
+<li><strong>禁词类判据会被「模型复述题面约束」误伤</strong>。题面写了「不要输出 X」，模型可能回答「我不会输出 X」——此时 <code>answer_not_contains</code> 误判失败。要么改题面，要么换成结构性判据。</li>
+<li><strong>数值判据必须单位归一化</strong>。<code>913258.8</code> 与 <code>913,258.8</code> 与 <code>91.3 万</code> 都要能命中。</li>
+<li><strong><code>turn</code> 从 0 起</strong>。多轮题的轮次下标不能从 1 开始，否则历史注入错位。</li>
+<li><strong>格式类判据要考虑前导思考</strong>。模型可能先输出解释再给正文，正则要能容忍前导内容。</li>
+<li><strong>方法无唯一性的题，<code>tool_used</code> 必须 soft</strong>。比如「算出结果」既可以用 python 也可以心算，硬判工具就是判实现而非判能力。</li>
+<li><strong>判据答案必须由脚本预计算</strong>。数值写死在题里可以，但<strong>不能</strong>凭印象填——必须先用 <code>setup.code</code> 或本地脚本算出真实值，再写进 <code>answer_number</code>。</li>
+</ol>
+<h2 id="四编写一份新题的流程">四、编写一份新题的流程</h2>
+<div class="tw"><table><thead><tr><th>步</th><th>动作</th><th>落点</th></tr></thead><tbody><tr><td>1</td><td>写题：query + setup + judge</td><td><code>tasks/tasks/&lt;ID&gt;.json</code></td></tr><tr><td>2</td><td>加入套件</td><td><code>tasks/suites/&lt;suite&gt;.json</code> 的题目列表</td></tr><tr><td>3</td><td>单题试跑</td><td><code>python3 tasks/taskrun.py &lt;ID&gt;</code></td></tr><tr><td>4</td><td>看逐条判据结果</td><td>报告里的判据明细，或门户「测试集管理 → 试跑」</td></tr><tr><td>5</td><td>三连跑看稳定性</td><td>门户里发起三次试跑，判 <code>stable</code> / <code>unstable</code></td></tr><tr><td>6</td><td>稳定且判据合理 → 采纳</td><td>从草稿转正，可进入正式跑测</td></tr></tbody></table></div>
+<h3 id="41-单题试跑与判据明细">4.1 单题试跑与判据明细</h3>
+<pre><code>python3 tasks/taskrun.py DP-01</code></pre>
+<p>输出会逐条列出判据的通过状态与详情。判据失败时先区分两类原因：<strong>题写错了</strong>（答案为脚本算错、正则不匹配实际格式）， 还是<strong>模型没做到</strong>（能力问题）。前者改题，后者才是有效信号。</p>
+<h3 id="42-稳定性判定">4.2 稳定性判定</h3>
+<p>同一题连跑三次，结论分四档：</p>
+<div class="tw"><table><thead><tr><th>结论</th><th>含义</th><th>处理</th></tr></thead><tbody><tr><td><code>stable</code></td><td>三次全过</td><td>可做门禁判据</td></tr><tr><td><code>always_fail</code></td><td>三次全败</td><td>检查判据是否写错，或确认为能力缺口</td></tr><tr><td><code>unstable</code></td><td>有时过有时不过</td><td>判据太严或题面有歧义，需收窄</td></tr><tr><td><code>incomplete</code></td><td>跑次不足 3</td><td>补跑</td></tr></tbody></table></div>
+<p>只有 <code>stable</code> 且至少跑满 3 次的任务才建议纳入门禁。</p>
+<h2 id="五三条常见写题错误">五、三条常见写题错误</h2>
+<div class="tw"><table><thead><tr><th>症状</th><th>原因</th><th>改法</th></tr></thead><tbody><tr><td>同一答案时而通过时而失败</td><td><code>answer_contains</code> 卡了措辞细节</td><td>改成 <code>answer_contains_all</code> 列关键实体，或换 <code>answer_number</code></td></tr><tr><td>模型明明做对了却判失败</td><td>判据要求了特定工具，但题面允许多种解法</td><td>改 <code>tool_used_any</code> 或降为 soft</td></tr><tr><td>所有模型都通过</td><td>判据太松，只校验了「有没有回答」</td><td>补结构性判据：数值、文件产物、工具轨迹</td></tr></tbody></table></div>
+<h2 id="六与回环测试的关系">六、与回环测试的关系</h2>
+<p><code>loopback</code> 套件的题目同样用这套 DSL，但判据<strong>只用结构性判据</strong>（<code>sandbox_file_exists</code>、<code>answer_number</code>、 <code>tool_used</code> 一类），不依赖模型自述。原因是回环测试配的是 mock 回放——答案由剧本给定， 判据必须作用在「系统把剧本送到了正确的地方」这件事上。</p>
+<p>详见 <a href="05-testcenter.html">测试中心与测试集</a> 第五节。</p>
+<hr>
+<p>← <a href="22-configuration.html">配置参考</a> ｜ <a href="24-development.html">开发与扩展</a> →</p>
+<div class="pager"><a href="22-configuration.html"><span class="lbl">← 上一篇</span>配置参考</a><a class="nxt" href="24-development.html"><span class="lbl">下一篇 →</span>开发与扩展</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

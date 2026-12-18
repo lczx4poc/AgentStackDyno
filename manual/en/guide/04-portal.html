@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portal Overview · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/04-portal.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it on" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>Portal Overview</h1>
+<p class="lead">Portal (default <code>:8200</code>) is the unified web entry point of the system, organized into seven top-level sections along the user journey.</p>
+<h2 id="1-portal-navigation-structure">1. Portal Navigation Structure</h2>
+<p>Portal uses a <strong>left sidebar plus right content</strong> layout. There are seven top-level sections, ordered along the user journey of "deploy → operate → test → converse → observe → configure", of which Deployment &amp; Operations, Test Center, and System Settings have <strong>second-level submenus</strong> (split into dedicated pages since v3.8):</p>
+<div class="tw"><table><thead><tr><th>Top-level section</th><th>Submenu</th><th>Path</th><th>Contents</th></tr></thead><tbody><tr><td>Overview</td><td>—</td><td><code>/</code></td><td>Dashboard: KPIs, node resources, test assets and run summary, CPU trend, service health; environment-state badge at the top</td></tr><tr><td>Deployment &amp; Operations</td><td>Deployment &amp; Operations</td><td><code>/ops</code></td><td>Environment state card + outbound link to the deployment wizard (standalone service <code>:8300</code>)</td></tr><tr><td>Cluster Scaling</td><td><code>/cluster-scale</code></td><td>Runtime scale out and scale in of sandbox nodes (new in v3.8, see <a href="09-ops.html">Chapter 9</a>)</td><td></td></tr><tr><td>Test Center</td><td>Test Wizard</td><td><code>/testcenter</code></td><td>Start a test run (concurrency + user count), run monitoring, result reports</td></tr><tr><td>Test Set Management</td><td><code>/testsets</code></td><td>Create, read, update, and delete tasks and suites; JSON/CSV import and export</td><td></td></tr><tr><td>Agent Console</td><td>—</td><td><code>/console</code></td><td>ChatUI conversation interface (reverse-proxied to the orchestrator) + knowledge base retrieval sidebar</td></tr><tr><td>Knowledge Base</td><td>—</td><td><code>/kb</code></td><td>Semantic retrieval testing, document library listing and deletion, upload and ingestion</td></tr><tr><td>Observability</td><td>—</td><td><code>/obs</code></td><td>In-page performance curves and live metrics + aggregated entries to Langfuse / Grafana / Prometheus / Locust / LiteLLM</td></tr><tr><td>System Settings</td><td>Model Access</td><td><code>/settings</code></td><td>Model access, Portal service operations, host credentials, inference mode (see <a href="10-settings.html">Chapter 10</a>)</td></tr><tr><td>Skill Management</td><td><code>/skills</code></td><td>Create, read, update, and delete skill entries (dedicated page)</td><td></td></tr><tr><td>User Management</td><td><code>/users</code></td><td>User accounts and role management (dedicated page, admin)</td><td></td></tr></tbody></table></div>
+<div class="note"><strong>The sidebar collapses</strong> Click "Collapse" at the top of the sidebar to reduce it to an icon column (entering the Agent Console collapses it automatically); the collapsed state is remembered in browser localStorage.</div>
+<h2 id="2-overview-page-in-detail">2. Overview Page in Detail</h2>
+<p>The overview page is the system's dashboard (fully redesigned in v3.8): one screen answers five questions — is the system healthy? is there enough capacity? what is in the task library? how have test runs performed? are all services alive? Every block is presented as a sectioned white card, and charts show details on hover.</p>
+<h3 id="21-top-kpi-row">2.1 Top KPI Row</h3>
+<div class="tw"><table><thead><tr><th>KPI</th><th>Meaning</th><th>Healthy criterion</th></tr></thead><tbody><tr><td>Services online</td><td>Services passing health checks / total</td><td>Should equal the total (for example 11/11)</td></tr><tr><td>Nodes online</td><td>Reachable nodes / total</td><td>Should equal the total (for example 4/4)</td></tr><tr><td>Running containers</td><td>Docker containers across the cluster (deduplicated by IP)</td><td>Differs between multi-machine and single-machine forms</td></tr><tr><td>Cluster average CPU</td><td>Mean CPU utilization across nodes</td><td>Usually a single-digit percentage when idle</td></tr><tr><td>Knowledge corpus</td><td>Document count / total chunks</td><td>0 when the knowledge base is not installed</td></tr></tbody></table></div>
+<h3 id="22-node-resources-single-line-list">2.2 Node Resources (single-line list)</h3>
+<p>One line per node: name, role badge, IP, mini progress bars for CPU / memory / disk, and container count, fitting all nodes on one screen (a dropdown filter appears above 8 nodes). <strong>Hovering any line</strong> opens a detail card: system load, disk share, and the full container list of that node. This is the fastest way to tell which node is busy.</p>
+<h3 id="23-test-assets-and-run-summary">2.3 Test Assets and Run Summary</h3>
+<p>Two columns in the middle of the page (new in v3.8): the left column, <strong>Test Assets</strong>, shows the total number of tasks in the formal task library, the number of suites, and a <strong>donut chart</strong> of task type distribution (hovering a segment shows that type's task count and share); the right column, <strong>Test Run Summary</strong>, shows the cumulative overall pass rate as a large number, paired with a green/red stacked bar chart of the last 10 test runs (hovering shows the suites and pass details of that run).</p>
+<h3 id="24-cpu-utilization-trend">2.4 CPU Utilization Trend</h3>
+<p>CPU trend over the last <strong>6 hours</strong> (60-second step), one line per node, with a crosshair and a tooltip of each node's value on hover. Use it to observe load shape — note that agent load often appears as <strong>short spikes</strong> rather than sustained utilization, so the trend chart is better at showing "is anything abnormally sustained", while precise quantification requires the Observability page.</p>
+<h3 id="25-service-health">2.5 Service Health</h3>
+<p>Per-service health probing; each card shows the service name, its node, and the probe result (HTTP 200 / TCP OK). The <strong>LLM Inference</strong> card follows the default model endpoint configured in System Settings — it refreshes automatically within about 15 seconds after the endpoint changes, with no restart. This is the first place to look when a component dies.</p>
+<div class="note"><strong>Probes check more than the status code</strong> Health probes add an <strong>identity characteristic check</strong> — the same port may be occupied by another service that also returns 200 (historically Grafana took port 3000 and a Langfuse probe got a false 200). Probes therefore match response header and body characteristics to confirm the target service is really there.</div>
+<h2 id="3-environment-state-badge">3. Environment State Badge</h2>
+<p>The top of the overview page and the deployment wizard share the same signal source (the wizard's <code>/api/env</code>) and show the current environment state:</p>
+<div class="tw"><table><thead><tr><th>State</th><th>Meaning</th><th>Permitted actions</th></tr></thead><tbody><tr><td>fresh</td><td>Bare system with no deployment traces</td><td>Full deployment wizard available</td></tr><tr><td>deployed</td><td>Deployed with a complete ledger</td><td>Normal use; reinstallation requires a reset first</td></tr><tr><td>partial</td><td>Intermediate state (generated but not installed, or residue present)</td><td>Full reset only</td></tr></tbody></table></div>
+<h2 id="4-entering-the-feature-pages">4. Entering the Feature Pages</h2>
+<ul>
+<li><strong>Test Center</strong> — start test runs, watch the live canvas, read historical reports. Go to <a href="05-testcenter.html">Chapter 5</a> →</li>
+<li><strong>Agent Console</strong> — talk to the agent directly, with multi-turn support. Go to <a href="06-console.html">Chapter 6</a> →</li>
+<li><strong>Knowledge Base</strong> — upload corpus, run semantic retrieval. Go to <a href="07-knowledge.html">Chapter 7</a> →</li>
+<li><strong>Observability</strong> — end-to-end trace and metrics. Go to <a href="08-observability.html">Chapter 8</a> →</li>
+<li><strong>System Settings</strong> — model access, inference mode switching. Go to <a href="10-settings.html">Chapter 10</a> →</li>
+</ul>
+<hr>
+<p>← <a href="03-deploy.html">Deployment Guide</a> ｜ <a href="05-testcenter.html">Test Center and Test Suites</a> →</p>
+<div class="pager"><a href="03-deploy.html"><span class="lbl">← Previous</span>Deployment Guide</a><a class="nxt" href="05-testcenter.html"><span class="lbl">Next →</span>Test Center and Test Suites</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

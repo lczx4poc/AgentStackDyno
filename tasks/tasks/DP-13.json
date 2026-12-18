@@ -1,0 +1,54 @@
+{
+  "id": "DP-13",
+  "name": "数据字典生成",
+  "level": "medium",
+  "type": "office",
+  "tags": [
+    "data",
+    "doc"
+  ],
+  "timeout": 340,
+  "query": "为 /workspace/office/csv/sales_orders.csv 生成字段说明字典：每个字段一行，说明字段名、含义与示例值，字段数要与表头一致。",
+  "expected": {
+    "behavior": [
+      "字段齐全",
+      "含义与示例"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python",
+        "soft": true
+      },
+      {
+        "kind": "answer_contains_all",
+        "value": [
+          "order_id",
+          "dept",
+          "amount"
+        ]
+      },
+      {
+        "kind": "answer_number",
+        "value": 7
+      },
+      {
+        "kind": "llm_judge",
+        "threshold": 0.6,
+        "rubric": "是否为每个字段给出含义说明与示例值（不是只罗列字段名）",
+        "must": [
+          "每个字段有含义说明",
+          "给出示例值"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('office/csv', exist_ok=True)\nrows = chr(10).join('ORD-%04d,%s,%.2f,2026-0%d,%s,%d,%s' % (i, ['市场部','财务部','研发部'][i%3], 1200.0+i*13.7, i%3+1, ['已完成','进行中'][i%2], i%5+1, ['张三','李四','王五'][i%3]) for i in range(1, 31))\nopen('office/csv/sales_orders.csv','w').write('order_id,dept,amount,month,status,priority,owner\\n' + rows + '\\n')\nprint('ready')",
+    "timeout": 60
+  }
+}

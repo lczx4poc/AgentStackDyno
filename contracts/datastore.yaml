@@ -1,0 +1,31 @@
+apiVersion: contract/v1
+name: datastore
+version: 1.0.0
+summary: 数据面——agent-PG（pgvector:pg16，多库）+ Redis 7
+optional: false
+depends: [registry]
+soft_depends: []
+ports:
+  - {port: 5432, bind: 0.0.0.0, proto: tcp, service: postgres}
+  - {port: 6379, bind: 0.0.0.0, proto: tcp, service: redis}
+healthcheck:
+  type: exec
+  target: "docker exec agent-pg pg_isready; docker exec agent-redis redis-cli ping"
+  interval: 30s
+config_schema:
+  - {key: PG_PORT, type: int, default: 5432, desc: "PG 端口"}
+  - {key: REDIS_PORT, type: int, default: 6379, desc: "Redis 端口"}
+  - {key: PG_PASSWORD, type: secret, default: "", desc: "PG 口令（部署时强制生成）"}
+multi_instance: false
+fusion_tags: [cpu-ok]
+default_placement: data
+install:
+  type: compose
+  containers: [agent-pg, agent-redis]
+destroy: "docker rm -f agent-pg agent-redis; （数据卷按 destroy 策略选择保留/清除）"
+notes: "库清单：agent 主库 / litellm 独立库 / skills 库 / pgvector。destroy 必须显式声明数据卷处置（环境重置语义的关键点）。"
+evidence:
+  live_node: agent-02
+  verified: "2026-09-26"
+  containers: [agent-pg, agent-redis]
+  ports: [5432, 6379]

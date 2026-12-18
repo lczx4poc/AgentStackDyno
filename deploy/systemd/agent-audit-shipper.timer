@@ -1,0 +1,12 @@
+[Unit]
+Description=AgentStack audit shipper 周期触发（30s）
+
+[Timer]
+# 开机后先等一分钟：让 PG 容器起来、让 migrate apply 有机会跑完
+OnBootSec=60s
+OnUnitActiveSec=30s
+AccuracySec=5s
+Unit=agent-audit-shipper.service
+
+[Install]
+WantedBy=timers.target

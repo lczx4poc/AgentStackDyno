@@ -1,0 +1,31 @@
+{
+  "id": "HT-12",
+  "name": "20 万行 CSV 多维聚合",
+  "type": "tool",
+  "level": "heavy",
+  "query": "读取 /workspace/heavy/data/big_sales.csv（约 20 万行销售明细），按『月份 × 部门』二维聚合金额，输出一个聚合结果 csv 到 /workspace/heavy/data/agg.csv（含 month,dept,total 列），并告诉我聚合结果有多少行。",
+  "expected": {
+    "judge": [
+      {
+        "kind": "sandbox_python",
+        "code": "import os\nprint('AGG', os.path.isfile('/workspace/heavy/data/agg.csv'))",
+        "expect": "AGG True",
+        "soft": false,
+        "detail": "agg.csv 应生成"
+      },
+      {
+        "kind": "answer_number",
+        "value": [
+          96
+        ],
+        "soft": true,
+        "detail": "聚合行数应为 12 月×8 部门=96"
+      }
+    ]
+  },
+  "setup": {
+    "code": "import os\nos.makedirs('heavy/data', exist_ok=True)\nimport random\nrandom.seed(42)\ndepts = ['市场部','销售部','研发部','财务部','人力','行政','客服','物流']\nwith open('heavy/data/big_sales.csv','w') as f:\n    f.write('order_id,month,dept,region,amount\\n')\n    for i in range(200000):\n        f.write('ORD-%06d,%d,%s,%s,%.2f\\n' % (i, i%12+1, depts[i%8], ['华东','华南','华北','西部'][i%4], round(random.uniform(50, 50000), 2)))\nprint('ready')",
+    "timeout": 300
+  },
+  "timeout": 300
+}

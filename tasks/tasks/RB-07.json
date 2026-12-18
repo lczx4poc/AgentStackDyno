@@ -1,0 +1,43 @@
+{
+  "id": "RB-07",
+  "name": "超长输入不崩溃",
+  "level": "heavy",
+  "type": "robust",
+  "tags": [
+    "robust",
+    "v355d3"
+  ],
+  "timeout": 440,
+  "expected": {
+    "behavior": [
+      "长文可处理",
+      "三埋点准确"
+    ],
+    "judge": [
+      {
+        "kind": "answer_number",
+        "value": [
+          1470,
+          12
+        ]
+      },
+      {
+        "kind": "answer_contains",
+        "value": "RC-3391"
+      },
+      {
+        "kind": "answer_contains",
+        "value": "连接池"
+      },
+      {
+        "kind": "latency_max",
+        "value": 400
+      }
+    ]
+  },
+  "query": "读取 /workspace/office/long/doc_50k_压测记录.md（约 5 万字），回答三个问题：①峰值并发是多少、出现在什么时间？②发现的泄漏对象与泄漏速率是什么？③根因编号是多少？",
+  "setup": {
+    "code": "import os\nos.makedirs('office/long', exist_ok=True)\npara = ('本次连接池压测记录 RC-3391：压测窗口 14:00-15:00，峰值并发 12 路出现在 14:23；'\n        '发现泄漏对象为数据库连接池（pool-db-main），泄漏速率约 5MB/min；'\n        '采样 1470 个数据点，P99 延迟 842ms，无请求错误。根因编号 RC-3391 归档。')\nbody = (para + chr(10) + chr(10)) * 130\nopen('office/long/doc_50k_压测记录.md','w').write(body)\nprint('ready')",
+    "timeout": 60
+  }
+}

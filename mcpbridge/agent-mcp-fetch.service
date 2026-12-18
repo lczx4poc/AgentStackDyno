@@ -1,0 +1,21 @@
+[Unit]
+Description=AgentStackDyno fetch MCP server (streamable-http :9306)
+Documentation=contracts/mcp-fetch.yaml
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Environment=ASD_ROOT=/opt/agentstack
+EnvironmentFile=-/etc/agentstack/mcp-services.env
+ExecStartPre=/usr/bin/test -x /opt/agentstack/litellm/venv/bin/mcp-server-fetch
+ExecStart=/opt/agentstack/orchestrator/venv/bin/python /opt/agentstack/mcpbridge/mcp_http_bridge.py \
+    --name fetch --port 9306 --node %H --advertise 127.0.0.1 --ttl 45 \
+    -- /opt/agentstack/litellm/venv/bin/mcp-server-fetch --ignore-robots-txt
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

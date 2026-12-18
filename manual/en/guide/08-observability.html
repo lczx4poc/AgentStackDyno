@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Observability · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/08-observability.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it on" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>Observability</h1>
+<p class="lead">Observability is the precondition for shipping with confidence: every task invocation must be traceable through its chain, and every performance conclusion must be backed by data.</p>
+<h2 id="1-observability-and-analysis-page-obs">1. Observability and Analysis Page (<code>/obs</code>)</h2>
+<p>Since v3.8 the observability and analysis page is <strong>no longer a plain collection of entry links</strong>: it renders the core performance curves and live metric cards inline, while the five external observability entries are still aggregated on the page and support <strong>single sign-on with no separate login</strong>.</p>
+<div class="tw"><table><thead><tr><th>In-page block (new in v3.8)</th><th>Content</th></tr></thead><tbody><tr><td>Node-level curves</td><td>CPU / memory utilization per node for the last 6 hours at 60-second steps; hovering shows a crosshair with the value of every node</td></tr><tr><td>Container-level curves</td><td>CPU / memory aggregated by container name (source cAdvisor); a heavy task run shows the sandbox container CPU spike directly</td></tr><tr><td>Sandbox container to user card</td><td>Lists the user containers (sandbox-u&lt;account&gt;) on each sandbox node with their state in real time — a direct readout for multi-user test runs</td></tr><tr><td>LiteLLM metric card</td><td>Request volume / token usage / average latency for the last 24 hours (hourly curve plus per-model breakdown); data comes from the gateway SpendLogs database</td></tr><tr><td>Langfuse metric card</td><td>Trace ingestion status and whether traces are persisted (ClickHouse)</td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>Entry</th><th>Purpose</th><th>Login method</th></tr></thead><tbody><tr><td>Langfuse Dashboard</td><td>Call-chain tracing, cost and latency analysis</td><td>Single sign-on, no separate login</td></tr><tr><td>Grafana</td><td>Dashboards for host and business metrics</td><td>Proxy authentication, no separate login</td></tr><tr><td>Prometheus</td><td>Raw metric data and alerting rules</td><td>Opens directly</td></tr><tr><td>Locust</td><td>Launching load tests and live RPS monitoring</td><td>Opens directly</td></tr><tr><td>LiteLLM gateway</td><td>Model routing and usage statistics UI</td><td>Single sign-on, no separate login</td></tr></tbody></table></div>
+<div class="note"><strong>Entry health lives in the overview</strong> Live health for every observability entry is shown in the "Service Health" area of the <strong>Overview</strong> page; the observability and analysis page only aggregates the entries.</div>
+<h2 id="2-langfuse-full-chain-tracing">2. Langfuse Full-Chain Tracing</h2>
+<p>Langfuse v4 is deployed as six containers and is the trace hub of the system. Every task invocation produces one trace that can be drilled down to each node and each tool call.</p>
+<div class="tw"><table><thead><tr><th>Item</th><th>Description</th></tr></thead><tbody><tr><td>Deployment form</td><td>Six-container stack (web / worker / clickhouse / minio / redis / postgres)</td></tr><tr><td>Run mode</td><td>events_only (the traces endpoint has been removed)</td></tr><tr><td>Querying traces</td><td><code>GET /api/public/v2/observations?name=xxx</code></td></tr><tr><td>Typical use</td><td>Inspecting the messages array of a conversation turn, tool arguments and their hit results, and the latency of each node</td></tr></tbody></table></div>
+<div class="note"><strong>A shortcut for debugging multi-turn conversations</strong> Look directly in Langfuse at whether the <code>messages</code> array of the second request contains the content of the first turn — this is the fastest evidence chain for locating "is multi-turn memory working".</div>
+<h2 id="3-report-system-reportgen">3. Report System (reportgen)</h2>
+<p>A report is generated automatically when a test run finishes. The report engine produces a seven-chapter HTML report covering the run overview, per-task detail, criteria results, timing, and tool call statistics.</p>
+<div class="tw"><table><thead><tr><th>Item</th><th>Description</th></tr></thead><tbody><tr><td>Report form</td><td>Seven-chapter HTML report, viewable directly in a browser</td></tr><tr><td>Access path</td><td>The unified list in the report center (an anchor inside the Test Center page); no more jumping to a bare page</td></tr><tr><td>Collected content</td><td>llm / tool / turns timing, per-criterion results, CPU / token feedback</td></tr><tr><td>Report isolation</td><td>Mock reports carry an <code>inference_mode</code> field and use a separate report type and title</td></tr><tr><td>v3.6 metrics section (new)</td><td>Loopback reports additionally contain a "process-level CPU and replay statistics" section: per-process CPU samples for the orchestrator and the gateway (average cores / peak cores), the primary metric <code>cpu_ms_per_request</code>, the LLM request count, the composition of replay hits, and the top 3 long-tail tasks; the section is rendered incrementally, so existing chapter numbers do not move</td></tr><tr><td>Multi-user execution view (v3.8)</td><td>When a user count greater than 1 is selected for a test run, the report appends a "multi-user execution view" section: task count / passed / pass rate / average latency per loadtest account</td></tr></tbody></table></div>
+<div class="note"><strong>Mock and real baselines must stay in separate columns</strong> Under mock inference the pass rate is always 100%, and mixing it into an official baseline destroys that baseline's credibility. Reports therefore isolate mock data <strong>at the physical layer</strong> (separate field plus separate title) rather than relying on user discipline. Since the mock inference service arrived in v3.6, the real capability baseline and the mock determinism baseline are reported as two separate sets of metrics.</div>
+<h2 id="4-metric-collection">4. Metric Collection</h2>
+<p>The system collects multi-dimensional metrics during test runs and load tests to answer capacity questions such as "how many cores are needed":</p>
+<div class="tw"><table><thead><tr><th>Category</th><th>Metrics</th></tr></thead><tbody><tr><td>CPU</td><td>CPU % of each process tier, whole-machine CPU, peak / average core count, CPU ms/request</td></tr><tr><td>System</td><td>load, context switches, GC count and duration, event loop delay (asyncio lag)</td></tr><tr><td>Data plane</td><td>Active PG connections, request queue depth</td></tr><tr><td>Inference plane</td><td>Cumulative LLM wait time, token throughput, node_sec inference time</td></tr><tr><td>Sandbox plane (v3.8)</td><td>Container-level CPU / memory (cAdvisor, including sandbox-u* user containers)</td></tr></tbody></table></div>
+<div class="note"><strong>Do not size CPU from averages</strong> Agent load is <strong>bursty</strong> (measured average 0.21 cores, peak 7.99 cores, a factor of 38). Use a concurrency-independent quantity such as total CPU divided by request count (CPU ms/request), and report both the average and the peak.</div>
+<h2 id="5-load-testing-locust--v29_bench">5. Load Testing (Locust / v29_bench)</h2>
+<p>The system includes graduated load testing to produce reference conclusions about what scale a given configuration can carry:</p>
+<ul>
+<li><strong>Locust</strong>: launches load tests and monitors RPS live.</li>
+<li><strong>v29_bench</strong>: task-level graduated profiling that yields the knee point and a capacity formula.</li>
+<li>Historical result: in a multi-node environment the knee point is about <strong>8 concurrent</strong> tasks (roughly 0.35 task/s sustained, P95 about 24s).</li>
+</ul>
+<hr>
+<p>← <a href="07-knowledge.html">Knowledge Base</a> ｜ <a href="09-ops.html">Operations</a> →</p>
+<div class="pager"><a href="07-knowledge.html"><span class="lbl">← Previous</span>Knowledge Base</a><a class="nxt" href="09-ops.html"><span class="lbl">Next →</span>Operations</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

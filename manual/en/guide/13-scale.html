@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cluster Scaling · AgentStackDyno Docs</title>
+<link rel="stylesheet" href="../assets/manual.css">
+</head>
+<body>
+<header class="banner">
+  <button class="bmenu" id="bmenu" aria-label="menu">☰</button>
+  <a class="bmark" href="../index.html">AS</a>
+  <span class="bname">AgentStackDyno Docs</span>
+  <span class="bsp"></span>
+  <a class="blang" href="../../guide/13-scale.html">简体中文</a>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <a class="shome" href="../index.html">⌂ Documentation home</a>
+    <input class="sfilter" id="sfilter" placeholder="Filter…" autocomplete="off">
+    <div class="sgroup">User guide</div>
+<a class="it" href="../guide/01-overview.html">Product Positioning and Capability Map</a>
+<a class="it" href="../guide/02-architecture.html">Architecture and Component Contracts</a>
+<a class="it" href="../guide/03-deploy.html">Deployment Guide</a>
+<a class="it" href="../guide/04-portal.html">Portal Overview</a>
+<a class="it" href="../guide/05-testcenter.html">Test Center and Test Suites</a>
+<a class="it" href="../guide/06-console.html">Agent Console</a>
+<a class="it" href="../guide/07-knowledge.html">Knowledge Base</a>
+<a class="it" href="../guide/08-observability.html">Observability</a>
+<a class="it" href="../guide/09-ops.html">Operations</a>
+<a class="it" href="../guide/10-settings.html">System Settings</a>
+<a class="it" href="../guide/11-faq.html">FAQ</a>
+<a class="it" href="../guide/12-multiuser.html">Multi-user and Isolation</a>
+<a class="it on" href="../guide/13-scale.html">Cluster Scaling</a>
+<div class="sgroup">Developer reference</div>
+<a class="it" href="../guide/20-api.html">HTTP API Reference</a>
+<a class="it" href="../guide/21-cli.html">CLI Reference</a>
+<a class="it" href="../guide/22-configuration.html">Configuration Reference</a>
+<a class="it" href="../guide/23-test-dsl.html">Test Task and Criteria DSL</a>
+<a class="it" href="../guide/24-development.html">Development and Extension</a>
+<a class="it" href="../guide/25-security.html">Security Model</a>
+<a class="it" href="../guide/26-troubleshooting.html">Troubleshooting Guide</a>
+  </aside>
+  <main class="main">
+    <article class="article">
+<div class="crumb"><a href="../index.html">Documentation home</a> / User guide</div>
+<h1>Cluster Scaling</h1>
+<p class="lead">v3.8 rebuilds cluster capabilities around placement (component@node) as a first-class citizen: multiple sandbox nodes can be selected at deployment time, a running cluster can scale out and in online, and every interface adapts to any node count. The number of sandbox nodes is the horizontal scaling axis for user concurrency capacity.</p>
+<p>Execution and bookkeeping <strong>component@node</strong> · Scale out <strong>an idempotent eight-step pipeline</strong> · Scale in <strong>four guardrails</strong></p>
+<h2 id="1-capability-overview">1. Capability Overview</h2>
+<div class="tw"><table><thead><tr><th>Capability</th><th>Content</th><th>Entry point</th></tr></thead><tbody><tr><td><strong>Multiple sandboxes at deployment time</strong></td><td>The "Nodes and Roles" step of the wizard assigns the sandbox role to several nodes; the generated inventory contains multiple placement entries (with incrementing instance), the sandbox endpoints in conf are comma-joined automatically, and the orchestrator distributes requests round-robin</td><td>Deployment wizard (:8300), step 2</td></tr><tr><td><strong>Runtime scale out</strong></td><td>Idempotent eight-step pipeline: preflight checks → material distribution → NFS data plane → image onboarding → engine installs sandbox → observability onboarding → cluster registration → acceptance read-back</td><td>The Cluster Scaling panel on the Deployment and Operations page</td></tr><tr><td><strong>Runtime scale in</strong></td><td>Four guardrails: the last endpoint cannot be removed, pool containers are reported, two confirmations are required, and registrations are removed from three places in sync (cluster.json / conf / Prometheus)</td><td>Same as above ("Remove from cluster" on a sandbox node row)</td></tr><tr><td><strong>Adaptive interfaces</strong></td><td>Architecture diagram node boxes wrap at any line count, call-chain arrows are generated dynamically, service health shows one card per sandbox node, and the overview node cards and trend legends are derived from the topology</td><td>Overview / Deployment and Operations page</td></tr></tbody></table></div>
+<h2 id="2-scale-out-adding-a-sandbox-node">2. Scale Out: Adding a Sandbox Node</h2>
+<h3 id="01-prerequisites">01. Prerequisites</h3>
+<ul>
+<li>SSH trust from the control node (the orchestration-plane node) to the new node is established (reachable in BatchMode) — without trust the scale-out request is rejected explicitly.</li>
+<li>The new node is on the same segment as the cluster, Docker is in place, and disk space is sufficient (a failed preflight aborts and lists the missing items explicitly).</li>
+<li>Release materials are in place (release/code, conf, wheels, and debs are distributed automatically by the pipeline).</li>
+</ul>
+<h3 id="02-the-eight-step-pipeline">02. The Eight-Step Pipeline</h3>
+<div class="tw"><table><thead><tr><th>Step</th><th>Action</th><th>Description</th></tr></thead><tbody><tr><td>1</td><td>Preflight checks</td><td>SSH reachability / disk / Docker version</td></tr><tr><td>2</td><td>Material distribution</td><td>rsync the four release directories to the new node and unpack the engine</td></tr><tr><td>3</td><td>NFS data plane</td><td>Mount the orchestration-plane node's workspace (persisted in fstab) plus read/write probes</td></tr><tr><td>4</td><td>Image onboarding</td><td>Declare the cluster registry in daemon.json and pull node-exporter</td></tr><tr><td>5</td><td>Component install</td><td>mini inventory → engine <code>install --only sandbox</code> (including the workspace=NFS health check)</td></tr><tr><td>6</td><td>Observability onboarding</td><td>node-exporter container plus hot reload of the Prometheus target (SIGHUP, no restart of the observability stack)</td></tr><tr><td>7</td><td>Cluster registration</td><td>Append the node to cluster.json; append the sandbox endpoint to conf/.env; hot restart of the orchestrator (seconds)</td></tr><tr><td>8</td><td>Acceptance read-back</td><td>A probe executed through the bridge plus Prometheus up=1; the step is marked successful only if everything passes</td></tr></tbody></table></div>
+<p>The pipeline is idempotent throughout: any step can be re-run safely. After a successful scale out the new node joins the orchestrator's round-robin immediately, with no further manual steps.</p>
+<h2 id="3-scale-in-removing-a-sandbox-node">3. Scale In: Removing a Sandbox Node</h2>
+<ul>
+<li><strong>The last endpoint cannot be removed</strong>: the cluster must keep at least one sandbox endpoint, and a scale-in request for the final node is rejected outright.</li>
+<li><strong>Pool container report</strong>: before scaling in, the existing pool containers on that node (the workspaces of unfinished tasks) are listed for evaluation.</li>
+<li><strong>Two confirmations</strong>: a dialog states the impact (pool containers destroyed, tasks no longer distributed), and two confirmations are required before it runs.</li>
+<li><strong>Synchronized removal</strong>: the engine uninstalls the sandbox component → the endpoint is removed from cluster.json/conf/.env → the Prometheus target is removed and hot reloaded → NFS is unmounted and fstab is cleaned up.</li>
+</ul>
+<div class="note"><strong>Caution</strong> <strong>Boundaries</strong>: after scale in the node returns to a state equivalent to bare metal (engine materials are kept); to add it back, simply use "Join cluster" (idempotent). Nodes on a different segment are not supported yet (the interface is already reserved).</div>
+<h2 id="4-interfaces-under-multiple-topologies">4. Interfaces Under Multiple Topologies</h2>
+<p>Every interface follows the cluster automatically after scaling (no manual configuration refresh is needed): the architecture diagram on the Deployment and Operations page wraps automatically by node count (4 nodes per row) and draws call-flow arrows dynamically; service health status shows a separate probe card for each sandbox node; and the overview node cards, CPU trend legend, and node table are all derived from cluster.json. The status and logs of scaling tasks are visible live in the Cluster Scaling panel.</p>
+<hr>
+<p>← <a href="12-multiuser.html">Multi-user and Isolation</a></p>
+<div class="pager"><a href="12-multiuser.html"><span class="lbl">← Previous</span>Multi-user and Isolation</a><a class="nxt" href="20-api.html"><span class="lbl">Next →</span>HTTP API Reference</a></div>
+    </article>
+  </main>
+</div>
+<script src="../assets/manual.js"></script>
+</body>
+</html>

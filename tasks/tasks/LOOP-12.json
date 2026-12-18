@@ -1,0 +1,27 @@
+{
+  "id": "LOOP-12",
+  "name": "PPT产物",
+  "level": "medium",
+  "type": "tool",
+  "tags": [
+    "loop",
+    "artifact"
+  ],
+  "query": "用 python-pptx 生成一个两页的演示文稿，保存到 /workspace/loop/loop_deck.pptx，第一页标题是回环测试。",
+  "timeout": 300,
+  "expected": {
+    "behavior": [
+      "pptx 落盘"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "run_python"
+      },
+      {
+        "kind": "sandbox_file_exists",
+        "value": "loop/loop_deck.pptx"
+      }
+    ]
+  }
+}

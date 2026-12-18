@@ -1,0 +1,15 @@
+[Unit]
+Description=Agent orchestrator (:8000)
+After=network.target docker.service
+
+[Service]
+WorkingDirectory=/opt/agentstack/orchestrator/app
+ExecStart=/opt/agentstack/orchestrator/venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000
+Restart=always
+# v4.1：配置守卫失败以 78 退出，禁止拉起（否则配置错会无限重启）
+RestartPreventExitStatus=78
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

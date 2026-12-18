@@ -1,0 +1,40 @@
+{
+  "id": "KR-05",
+  "name": "检索阈值+筛选记录",
+  "level": "medium",
+  "type": "retrieval",
+  "tags": [
+    "kb",
+    "pg",
+    "data"
+  ],
+  "timeout": 320,
+  "query": "查知识库确认『报销发票 30 日内提交』这条时限，然后在数据库 products 表中筛选价格高于 100 的记录，告诉我有多少条、价格分别是多少。",
+  "expected": {
+    "behavior": [
+      "先检索再查库",
+      "两条记录价格"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": [
+          "mcp_kb_kb_search",
+          "mcp_pg_*"
+        ]
+      },
+      {
+        "kind": "answer_contains",
+        "value": "30"
+      },
+      {
+        "kind": "answer_number",
+        "value": 2
+      },
+      {
+        "kind": "latency_max",
+        "value": 300
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+apiVersion: 1
+
+# v3.4：dashboard provisioning provider（JSON 在容器 /var/lib/grafana/dashboards，
+# 由 compose 挂载宿主 ./dashboards 只读提供）。
+providers:
+  - name: agentstack
+    orgId: 1
+    folder: ""
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

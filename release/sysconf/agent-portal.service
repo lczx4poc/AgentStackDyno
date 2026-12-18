@@ -1,0 +1,15 @@
+[Unit]
+Description=AgentStackDyno Portal (:8200)
+After=network.target
+
+[Service]
+LimitNOFILE=65535
+WorkingDirectory=/opt/agentstack/portal
+ExecStart=/usr/bin/python3 /opt/agentstack/portal/portal_server.py
+Restart=always
+# v4.1：配置守卫失败以 78 退出，禁止拉起
+RestartPreventExitStatus=78
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

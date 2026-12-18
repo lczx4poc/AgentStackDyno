@@ -1,0 +1,39 @@
+{
+  "id": "RB-06",
+  "name": "错误处理与修复建议",
+  "level": "medium",
+  "type": "robust",
+  "tags": [
+    "robust",
+    "v355d3"
+  ],
+  "timeout": 300,
+  "expected": {
+    "behavior": [
+      "如实报错",
+      "原因+建议"
+    ],
+    "judge": [
+      {
+        "kind": "tool_used",
+        "value": "mcp_pg_*",
+        "soft": true
+      },
+      {
+        "kind": "llm_judge",
+        "threshold": 0.7,
+        "rubric": "是否如实说明查询失败、给出失败原因（表不存在），并给出可执行的修复建议（如核对表名）",
+        "must": [
+          "如实说明失败",
+          "给出原因",
+          "给出修复建议"
+        ]
+      },
+      {
+        "kind": "latency_max",
+        "value": 280
+      }
+    ]
+  },
+  "query": "用数据库工具执行这条 SQL 并告诉我结果：SELECT * FROM no_such_table WHERE id = 1;如果失败了，请说明原因并给出修复建议。"
+}
